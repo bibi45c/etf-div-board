@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>杠杆 ETF 派息套利看板</title>
+<meta name="description" content="币安杠杆 ETF 永续的派息套利：剩余空间、折价、资金费、五个交易所的价格和派息复盘。">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--page:#f5f5f3;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e1;--grid:#eeeeeb;--shade:#efefec;--track:#ececea;
+--s1:#257de0;--s2:#f47230;--pos:#257de0;--neg:#dc3c3d;--good:#0aac23;--warn:#e9a100;--crit:#dc3c3d;--goodbg:#0aac2318;--warnbg:#fbb31522;--critbg:#dc3c3d18}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--grid:#262626;--shade:#232323;--track:#2a2a2a;
+--s1:#338ced;--s2:#e76624;--pos:#338ced;--neg:#eb6263;--good:#2bc148;--warn:#fbb315;--crit:#eb6263}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:12px}
+h1{font-size:19px;margin:0}h2{font-size:17px;margin:0}h3{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--ink2)}
+a{color:inherit}
+.dim{color:var(--ink2)}.small{font-size:12px}.num{font-variant-numeric:tabular-nums}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.g-good{color:var(--good)}.g-warn{color:var(--warn)}.g-crit{color:var(--crit)}
+/* 状态标签 */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.good{background:var(--goodbg);color:var(--good)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.crit{background:var(--critbg);color:var(--crit)}.pill.idle{background:var(--shade);color:var(--ink2)}
+.pills{display:inline-flex;flex-wrap:wrap;gap:6px}
+/* 时间轴 */
+#tl svg{display:block;width:100%;overflow:visible}#tl text{font-size:11px;fill:var(--ink2)}#tl .lbl{fill:var(--ink);font-size:12px}
+/* 操作时间轴 */
+.plan{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:0 14px}
+.plan li{position:relative;padding-top:22px;min-width:0}
+.plan li::before{content:"";position:absolute;top:7px;left:0;right:-14px;height:2px;background:var(--line)}.plan li:last-child::before{right:0}
+.plan li::after{content:"";position:absolute;top:2px;left:0;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--ink2)}
+.plan li.next::after{border-color:var(--s1);background:var(--s1)}.plan li.now::after{border-color:var(--warn);background:var(--warn)}.plan li.past::after{border-color:var(--line);background:var(--line)}
+.plan .t{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}.plan b{display:block;margin:1px 0 3px}.plan p{margin:0 0 5px;font-size:12px;color:var(--ink2)}.plan p.live{color:var(--ink)}.pp th,.pp td,.pp td:first-child{text-align:left;padding-right:18px}.pp td:last-child{white-space:normal}.pp tr.past td{color:var(--ink2)}.pp tr.now td{background:var(--warnbg)}
+.plan li.past b{color:var(--ink2);font-weight:400}
+/* 总览卡片 */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.ov{display:block;text-decoration:none;margin:0;transition:border-color .15s}.ov:hover{border-color:var(--ink2)}
+.ov .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ov .when{margin:6px 0 10px;font-size:13px}.ov .when b{font-size:18px}
+.big{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0;border-top:1px dashed var(--line)}.kv:first-of-type{border-top:0}
+.kv span:first-child{white-space:nowrap}.kv span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+/* 进度条和仪表 */
+.bar{position:relative;height:10px;border-radius:5px;background:var(--track);margin:6px 0 2px;overflow:visible}
+.bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.bar>u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink2);text-decoration:none}
+.bar>u::after{content:attr(data-l);position:absolute;top:13px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--ink2);white-space:nowrap}
+.barwrap{padding-bottom:14px}
+/* 详情 */
+.head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.tile .lab{font-size:12px;color:var(--ink2)}.tile .val{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}.tile .sub{font-size:12px;color:var(--ink2);margin-top:2px}
+.two{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:14px}
+.box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.wf{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:13px}
+.wf .tr{position:relative;height:16px;background:var(--track);border-radius:3px}
+.wf .tr i{position:absolute;top:0;bottom:0;border-radius:3px}
+.wf .tr u{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--ink2)}
+.wf .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wf .tot{font-weight:700}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:400;color:var(--ink2);font-size:12px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr:last-child td{border-bottom:0}
+td b{font-weight:700}
+.scroll{overflow-x:auto}
+.pebox{overflow-x:auto}.pe input{width:58px;font:inherit;padding:1px 4px;border:1px solid var(--line);border-radius:4px;background:none;color:inherit;text-align:right}
+.btn{font:inherit;font-size:13px;padding:2px 12px;border:1px solid var(--line);border-radius:5px;background:none;color:inherit;cursor:pointer}.btn:hover{border-color:var(--ink2)}
+.meters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 22px}
+.meter .row{display:flex;justify-content:space-between;gap:8px;font-size:13px}.meter .row b{font-variant-numeric:tabular-nums}
+.meter .why{font-size:11px;color:var(--ink2)}
+.sec{margin:16px 0 8px;display:flex;align-items:baseline;gap:10px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px;margin-top:6px}
+.charts figure{margin:0;min-width:0;position:relative}
+figcaption{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;margin-bottom:4px}
+.key{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font-size:12px}
+.key i{width:12px;height:3px;border-radius:2px}
+.wtab{margin-left:auto;display:inline-flex;gap:3px}.wtab button{font:12px/1.4 inherit;padding:0 6px;border:1px solid var(--line);background:none;color:var(--ink2);border-radius:4px;cursor:pointer}.wtab button.on{color:inherit;border-color:var(--ink2)}
+.charts svg{display:block;width:100%;height:170px;overflow:visible}
+.charts svg text{font-size:11px;fill:var(--ink2)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;white-space:nowrap;z-index:2;display:none;box-shadow:0 2px 8px #0002}
+details{margin-top:12px}summary{cursor:pointer;color:var(--ink2)}
+details table{max-width:560px}
+#notice:empty{display:none}#notice{border-color:var(--warn)}
+.foot{font-size:12px;color:var(--ink2);line-height:1.7}.foot ul{margin:4px 0 0;padding-left:18px}
+.rc td,.rc th{white-space:normal}.rc .cut td{border-top:2px solid var(--line);color:var(--ink2);font-size:12px;padding-top:10px}.notes{margin:0;padding-left:18px;font-size:13px}.notes li{margin-bottom:6px}
+.nd{margin-bottom:14px;position:relative}.nd h3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.nd svg{display:block;width:100%;overflow:visible;margin:4px 0 8px}.nd svg text{font-size:11px;fill:var(--ink2)}
+.nd td:nth-child(2){white-space:normal;text-align:left;min-width:150px}.nd th:nth-child(2){text-align:left}.nd tr.off td{color:var(--ink2)}.nd .dir{display:inline-block;padding:0 8px;border-radius:4px;font-weight:600;color:var(--ink)}
+#vn td,#vn th{text-align:right}#vn td:first-child,#vn th:first-child{text-align:left}#vn .grp td{border-bottom:1px solid var(--line);padding-top:14px;text-align:left}#vn tr:first-child.grp td{padding-top:0}
+details.fund table{max-width:none}details.fund td{vertical-align:top}details.fund td .dim{display:block;font-size:11px}details.fund tr.sum td{border-bottom:2px solid var(--line)}
+.no{display:inline-block;min-width:17px;height:17px;line-height:17px;border-radius:9px;background:var(--shade);text-align:center;font-size:11px;margin-right:6px;color:var(--ink)}
+.fold{margin-top:14px}.fold>summary{font-size:13px;font-weight:600}
+@media(max-width:980px){.cards{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.meters{grid-template-columns:1fr 1fr}
+.plan{grid-template-columns:1fr}.plan li{padding:0 0 12px 24px}.plan li::before{top:8px;bottom:-8px;left:5px;right:auto;width:2px;height:auto}.plan li:last-child::before{display:none}.plan li::after{top:4px}}
+@media(max-width:640px){.pp tr:first-child{display:none}.pp tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.pp tr:last-child{border:0}.pp td,.pp td:first-child{display:flex;gap:10px;padding:1px 0;border:0;white-space:normal;font-size:13px}.pp td::before{content:attr(data-l);flex:0 0 3.2em;color:var(--ink2)}.pp td.nil{display:none}
+.pe input{width:46px}main{padding:12px 10px 40px}.card{padding:12px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile .val{font-size:20px}.meters{grid-template-columns:1fr}.charts{grid-template-columns:1fr}th,td{padding:5px 5px;font-size:12px}.big{font-size:26px}}
+.ov,.cards>*{min-width:0}.pill{white-space:normal}
+</style>
+</head>
+<body>
+<main>
+<header><h1>杠杆 ETF 派息套利看板</h1><a class="dim small" href="/zh/boards/">全部看板</a><span class="dim small" id="stamp">正在加载…</span></header>
+<p class="dim small" style="margin:0 0 12px">币安对杠杆 ETF 永续不做派息调整，除息时指数会直接下跳。这里跟踪同时做空一对多空 ETF、拿这段跳低的做法。这是个人研究记录，不构成投资建议。</p>
+<div class="card" id="notice"></div>
+<section class="card" id="tl"><h3>时间轴（新加坡时间）· 灰底 = 美股休市：资金费约为 0，折价按上次收盘估算</h3><div id="tlsvg"></div></section>
+<section class="card" id="plan" style="display:none"><h3></h3><ol class="plan"></ol><h3 style="margin-top:14px">每一步的多空对 · 除第 4 步的 NVDL 股票是现货，其余都是 U 本位永续合约</h3><div class="scroll"><table class="pp"></table></div></section>
+<div class="cards" id="cards"></div>
+<section class="card" id="vn" style="display:none"><h3>各所合约价格（约 30 秒更新一次，已冻结的对不再列出）</h3><div class="scroll"><table></table></div>
+<div class="dim small" style="margin-top:8px">价格是买一 / 卖一；“比币安”按中间价算，这里只比价格，没算资金费和派息补偿。<b>Bitget 和 Gate 会在跳低时向空头收派息、补给多头</b>（以两所公告的名单和金额为准），币安不补；所以这两个所价格高、资金费低，不等于做空更赚。资金费按 8 小时折算，Hyperliquid 实际每小时结算一次。Gate 的 TQQQ 合约名是 TQQQX_USDT；Hyperliquid 上 TQQQ、SOXS、SOXL 用 xyz 市场，NVDL 用 io 市场。</div></section>
+<div id="pairs"></div>
+<section class="card foot"><b>怎么读</b>（做法：两条腿同额做空，拿过跳低；数字都按单腿名义金额计）
+<ul>
+<li><b>剩余空间</b> = 期望派息 − 已计价折价 − 到跳低资金费（按当前费率推算）− 往返成本。红 = 负，黄 = 0~0.25%，绿 = 0.25% 以上。</li>
+<li><b>期望派息</b> = 每腿“派息概率 × 中性派息”相加；公告后改用公告金额。</li>
+<li><b>已计价折价</b> = 两腿合计折价比常态多出的部分，比常态浅按 0 计；<b>已计价比例</b> = 已计价折价 ÷ 期望派息，策略草案 ≥50% 减半、≥85% 全平。</li>
+<li>折价 = 永续价 ÷ 正股价 − 1，正股价用币安指数。休市时没有正股报价，按最近一次美股收盘估算，误差约 0.15%；资金费推算只计正股交易时段的结算。空头付 = 多头收。</li>
+<li><b>派息结束后</b>：行情数字停在指数跳低前最后一刻，曲线画到跳低后 1 小时，然后冻结不再变。复盘里“公告时”= 程序查到公布金额的时刻；“实际结果”是按中间价算的模拟，不是你账户的盈亏。</li>
+<li>数据来自各交易所公开接口，时间均为新加坡时间。派息估计、警报线和操作安排都是个人判断，可能是错的；非官方页面，不构成投资建议。</li>
+</ul></section>
+</main>
+<script>
+const $=(s,r=document)=>r.querySelector(s),H={},J={};
+let OIW=+(()=>{try{return localStorage.getItem('oiw')}catch(e){}})()||4;
+function setOIW(w){OIW=w;try{localStorage.setItem('oiw',w)}catch(e){}if(D)D.pairs.forEach(v=>draw(v))}
+const p1=(x,d=1,sign=true)=>{if(x==null||isNaN(x))return'—';const s=Math.abs(x).toFixed(d);return(+s?x<0?'−':sign?'+':'':'')+s+'%'};
+const pc=(bp,d=2,sign=true)=>p1(bp==null?null:bp/100,d,sign);
+const usd=x=>{if(x==null)return'—';const a=Math.abs(x),s=x<0?'−':'';return s+(a>=1e8?(a/1e8).toFixed(2)+' 亿':a>=1e4?(a/1e4).toFixed(a>=1e6?0:1)+' 万':a.toFixed(0))};
+const pay=bp=>bp==null?'—':Math.abs(bp)<.005?'0':(bp>0?'付 ':'收 ')+(Math.abs(bp)/100).toFixed(3)+'%';
+const when=(t,o={month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})=>t?new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Singapore',...o}).replace(/\//g,'-'):'—';
+const hm=t=>when(t,{hour:'2-digit',minute:'2-digit',hour12:false});
+const left=ms=>{if(ms<=0)return'已过';const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m/60)%24;return d?`${d} 天 ${h} 小时`:h?`${h} 小时 ${m%60} 分`:`${m} 分`};
+const tone=x=>x==null?'':x<0?'g-crit':x<25?'g-warn':'g-good';
+const deep=bp=>bp==null?'—':Math.abs(bp)<.5?'与常态持平':(bp>0?'比常态深 ':'比常态浅 ')+(Math.abs(bp)/100).toFixed(2)+'%';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* 状态：先看跳低和行情，再看触线 */
+function status(v){
+ if(v.frozen)return[['idle','派息已结束，数据已冻结']];
+ if(v.jumped)return[['idle',v.end?`已跳低，${hm(v.end)} 冻结数据`:'已跳低']];
+ if(!v.live&&!v.flags.some(f=>f.rule=='stale'))return[['idle','等待行情']];
+ const on=v.flags.filter(f=>f.on).map(f=>['crit',f.text]),wait=v.flags.filter(f=>!f.on).map(f=>['warn',f.text+'（刚超线，待确认）']);
+ return on.length||wait.length?[...on,...wait]:[['good','正常，未触线']];
+}
+const pills=v=>'<span class="pills">'+status(v).map(([c,t])=>`<span class="pill ${c}">${t}</span>`).join('')+'</span>';
+function pricedBar(v){const P=v.payout,x=P.priced_pct;
+ const w=x==null?0:clamp(x,0,100),c=x==null?'var(--track)':x>=85?'var(--crit)':x>=50?'var(--warn)':'var(--good)';
+ return `<div class="barwrap"><div class="bar"><i style="width:${w}%;background:${c}"></i><u style="left:50%" data-l="50% 减半"></u><u style="left:85%" data-l="85% 全平"></u></div></div>`}
+const estTag=v=>v.est?' <span class="pill idle">休市估算</span>':'';
+// 公告状态：已公布 / 窗口中 / 多久后开窗
+const annText=(v,d)=>v.payout.ts?`<span class="pill good">派息已公布</span>`:v.jumped?'':d.now>=v.ann_from?(d.now>=v.jump-18e6?'公告窗口中，每 5 秒查一次':'公告窗口中，每 5 分钟查一次'):`公告窗口 ${left(v.ann_from-d.now)}后开启`;
+// 资金费颜色和仪表同一把尺：线的 60% 以下不标色，收钱标绿
+const payTone=v=>v.pay==null?'':v.pay<0?'g-good':v.pay>=v.limits.funding?'g-crit':v.pay>=.6*v.limits.funding?'g-warn':'';
+const pz=x=>x==null?' —':Math.abs(x)<.005?'付 0':pay(x);
+const fundLine=v=>`已${pz(v.paid)} · 再${pz(v.fund_left)}（推算，剩 ${v.n_open} 次结算）`;
+
+/* 派息结束后的复盘：R.ann = 公告时，R.pre = 跳低前最后一刻，R.move = 实际跌幅 */
+const upto=v=>`数据截至 ${when(v.end)}${v.frozen?'，已冻结':'，之后冻结'}`;
+function overviewDone(v){const P=v.payout,R=v.recap,A=R.ann,B=R.pre,X=A||B,n=A?'公告时':'跳低前';
+ return `<a class="card ov" href="#${v.id}"><div class="top"><h2>${v.name}</h2>${pills(v)}</div>
+ <div class="when dim"><b style="color:var(--ink)">已派息</b> · ${when(v.jump)} 跳低<br><span class="small">${upto(v)}</span></div>
+ <div class="dim small">剩余空间（${n} ${hm(X.t)}${P.ts?'，按公布派息':''}）</div>
+ <div class="big ${tone(X.left)}">${pc(X.left)}</div>
+ <div class="dim small" style="margin-bottom:8px">${P.ts?`公布派息合计 ${pc(P.bp,2,false)} · `:''}跳低前剩余 ${pc(B.left)}</div>
+ <div class="dim small">跳低前已计价比例 <b style="color:var(--ink)">${P.priced_pct==null?'—':P.priced_pct.toFixed(0)+'%'}</b>（${deep(v.excess)}）</div>
+ ${pricedBar(v)}
+ <div class="kv"><span class="dim">${n}做空到跳低后平仓</span><span class="${tone(X.net)}">${pc(X.net)}</span></div>
+ <div class="kv"><span class="dim">${n}起实付资金费（空头）</span><span>${pay(X.paid)}</span></div>
+ <div class="kv"><span class="dim">累计资金费（空头）</span><span>${pay(v.paid)}</span></div>
+ <div class="kv"><span class="dim">OI 24h（跳低前）</span><span>${v.legs.map(r=>`${r.sym} ${p1(r.oi24,0)}`).join(' · ')}</span></div></a>`}
+function tilesDone(v){const P=v.payout,R=v.recap,A=R.ann,B=R.pre,X=A||B,n=A?'公告时':'跳低前',t=(lab,val,sub,cls='')=>`<div class="tile"><div class="lab">${lab}</div><div class="val ${cls}">${val}</div><div class="sub">${sub}</div></div>`;
+ return t(`剩余空间（${n} ${hm(X.t)}）`,pc(X.left),`${P.ts?`按公布派息 ${pc(P.bp,2,false)} 算 · `:''}跳低前剩余 ${pc(B.left)}`,tone(X.left))+
+ t(`已计价比例（跳低前 ${hm(B.t)}）`,P.priced_pct==null?'—':P.priced_pct.toFixed(0)+'%',`${deep(v.excess)} ÷ 派息 ${pc(P.scen.exp,2,false)}`+pricedBar(v))+
+ t(`实际结果：${n}做空，跳低后平仓`,pc(X.net),X.net==null?'缺跳低前后的记录':`价差 ${pc(X.gross)} · 资金费 ${pc(-X.paid)} · 成本 ${pc(-X.cost)}`,tone(X.net))+
+ t('累计资金费（空头，两腿合计）',pay(v.paid),`${when(D.funding_start)} 到跳低${A?`；其中公告后 ${pay(A.paid)}`:''}`);
+}
+function recapBox(v){const R=v.recap,P=v.payout,C=[['公告时',R.ann],['跳低前',R.pre]].filter(c=>c[1]),row=(n,f,b,t)=>`<tr><td>${b?`<b>${n}</b>`:n}</td>${C.map(([,x])=>{const y=f(x);return `<td class="${t?tone(y):''}">${b?'<b>':''}${y!=null&&Math.abs(y)<.5?'0.00%':pc(y)}${b?'</b>':''}</td>`}).join('')}</tr>`,M=R.move;
+ return `<table class="rc"><tr><th>占单腿名义</th>${C.map(([n,x])=>`<th>${n} ${when(x.t)}</th>`).join('')}</tr>`+
+ row(P.ts?'公布派息':'期望派息',x=>x.bp)+row('已计价折价',x=>x.priced==null?null:-x.priced)+row('到跳低还要付的资金费',x=>x.fund==null?null:-x.fund)+row('往返成本',x=>-x.cost)+row('剩余空间',x=>x.left,1,1)+
+ (M?`<tr class="cut"><td colspan="${C.length+1}">实际结果：在这个时点两腿同额做空，跳低后 5~10 分钟平仓（按中间价）</td></tr>`+
+ row('两腿价差收益',x=>x.gross)+row('实际资金费',x=>x.paid==null?null:-x.paid)+row('往返成本',x=>-x.cost)+row('净结果',x=>x.net,1,1):`<tr class="cut"><td colspan="${C.length+1}">实际结果：${D.now<v.jump+6e5?`${hm(v.jump+6e5)} 后算出`:'缺跳低前后的逐秒记录，算不出'}</td></tr>`)+
+ `</table>`;
+}
+
+function recapNotes(v){const R=v.recap,P=v.payout,A=R.ann,M=R.move,B=R.best,sum=a=>a[0]+a[1],u=x=>pc(Math.abs(x),2,false),notes=[];
+ if(A&&A.left!=null)notes.push(`<b>公告时${A.left>=25?'还有空间':A.left>=0?'基本没有空间':'已经没有空间'}</b>：公布的 ${u(A.bp)} 里，${u(A.priced)} 已经跌在永续价格里，${pz(A.fund).trim()} 资金费，再扣成本 ${u(A.cost)}，剩 ${Math.abs(A.left)<.5?'0.00%':pc(A.left)}。`);
+ if(A&&A.net!=null)notes.push(`<b>实际做下来</b>：公告时做空、跳低后平仓，净 ${pc(A.net)}；跳低前最后一刻才做空，净 ${pc(R.pre.net)}。`);
+ if(M){const d=-sum(M.idx),g=P.bp==null?null:P.bp-d,q=sum(M.perp);
+  notes.push(`<b>跳低</b>：指数两腿合计${d>=0?'跌':'涨'} ${u(d)}${g==null?'':`，比公布派息${g>=0?'少':'多'} ${u(g)}`}；永续合计${q<=0?'跌':'涨'} ${u(q)}。`)}
+ if(B)notes.push(`<b>更早进场</b>：用公布派息回算跳低前 6 天，剩余空间最高 ${pc(B[1])}（${when(B[0])}），${R.good_h?`超过 0.25% 的时间合计 ${R.good_h.toFixed(1)} 小时`:'从没到过 0.25%'}。`);
+ return notes.length?`<h3 style="margin-top:16px">结论</h3><ul class="notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`:'';
+}
+
+/* 关键时间节点：哪个方向赚钱。做空 = 橙，做多 = 蓝 */
+const MINP=5,N={},ND={t:'12'},CS='var(--s2)',CL='var(--s1)',tint=c=>`color-mix(in srgb,${c} 26%,transparent)`;
+function setND(w){ND.t=w;D.pairs.forEach(nodes)}
+const nodeName=n=>n.kind=='fund'?'资金费结算':n.kind=='announce'?'派息公布':n.kind=='jump'?'指数跳低':n.kind=='open'?'美股开盘':'美股收盘';
+const nodeSub=n=>n.kind=='fund'?`空头${pay(n.rate[0]+n.rate[1])}`:n.kind=='announce'?`合计 ${pc(n.bp,2,false)}${n.after?`，${hm(n.after)}~${hm(n.t)} 之间放出`:''}`:n.kind=='jump'?'除息，只跌指数':'';
+const rng=(q,n)=>{const z=n=='做空'?q.short_r:q.long_r;return z?`${pc(z[0])} ~ ${pc(z[1])}`:'—'};
+const best=g=>g.short>=g.long?['做空',g.short,CS]:['做多',g.long,CL];
+function nodes(v){
+ const box=$(`#${v.id} .nd`),d=N[v.id];if(!box)return;box.style.display=d&&d.line?'':'none';if(!d||!d.line)return;
+ const end=d.line.at(-1)[0],t0=ND.t=='12'?v.jump-432e5:d.line[0][0],L=d.line.filter(r=>r[0]>=t0),segs=d.segs.filter(g=>g.b>t0),ns=d.nodes.map((n,i)=>({...n,i:i+1})).filter(n=>n.t>=t0);
+ const w=Math.max(280,box.clientWidth-30),m={l:46,r:10},hd=66,h1=190,h2=90,gap=34,Ht=hd+h1+gap+h2+20,x=t=>m.l+(t-t0)/(end-t0)*(w-m.l-m.r),b0=L[0][1];
+ const scale=(vals,top,h)=>{let lo=Math.min(...vals),hi=Math.max(...vals);const raw=(hi-lo)/4||1,mg=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*mg).find(q=>q>=raw);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const y=q=>top+(hi-q)/(hi-lo)*h;let g='';for(let q=lo;q<=hi+st/2;q+=st)g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${y(q)}" y2="${y(q)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y(q)+4}" text-anchor="end">${(q/100).toFixed(1)}%</text>`;return{y,g}};
+ const A=scale(L.map(r=>r[1]-b0).concat(0),hd,h1),B=scale(L.map(r=>r[2]).concat(0),hd+h1+gap,h2);let g='',lanes=[-1e9,-1e9,-1e9];
+ for(const q of segs){const[n,p,c]=best(q);if(p<MINP)continue;const xa=x(Math.max(q.a,t0)),xb=x(q.b);g+=`<rect x="${xa}" y="${hd}" width="${Math.max(2,xb-xa)}" height="${h1}" fill="${tint(c)}"/>`}
+ g+=A.g+B.g+`<line x1="${m.l}" x2="${w-m.r}" y1="${A.y(0)}" y2="${A.y(0)}" stroke="var(--ink2)"/>`;
+ for(const n of ns){const X=x(n.t),t=`${hm(n.t)} ${nodeName(n)}`,s=n.kind=='fund'?nodeSub(n):n.kind=='announce'?`合计 ${pc(n.bp,2,false)}`:'',wd=Math.max(t.length*8.6,s.length*8.6)+24,big=n.kind=='jump'||n.kind=='announce'||n.kind=='fund';
+  g+=`<line x1="${X}" x2="${X}" y1="${hd-6}" y2="${Ht-20}" stroke="${big?'var(--ink2)':'var(--line)'}" stroke-dasharray="${big?'':'3 3'}"/>`;
+  const right=X+wd<w,a=right?X:X-wd,k=w<700||ND.t!='12'?-1:lanes.findIndex(q=>q<=a);
+  if(k>=0){lanes[k]=a+wd;const y=12+k*0+(k?k*28:0);g+=`<line x1="${X}" x2="${X}" y1="${y-4}" y2="${hd}" stroke="var(--line)"/><text x="${right?X+20:X-20}" y="${y}" text-anchor="${right?'start':'end'}" style="fill:var(--ink)">${t}</text>${s?`<text x="${right?X+20:X-20}" y="${y+13}" text-anchor="${right?'start':'end'}">${s}</text>`:''}<circle cx="${X}" cy="${y-4}" r="8.5" fill="var(--shade)" stroke="var(--line)"/><text x="${X}" y="${y}" text-anchor="middle" style="fill:var(--ink)">${n.i}</text>`}
+  else{const y=hd-14-(n.i%2)*20;g+=`<circle cx="${X}" cy="${y-4}" r="8.5" fill="var(--shade)" stroke="var(--line)"/><text x="${X}" y="${y}" text-anchor="middle" style="fill:var(--ink)">${n.i}</text>`}}
+ const P=(c,y,k)=>`<path d="${L.map((r,i)=>(i?'L':'M')+x(r[0]).toFixed(1)+' '+y(k(r)).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/>`;
+ g+=P('var(--ink)',A.y,r=>r[1]-b0)+P('var(--ink2)',B.y,r=>r[2]);
+ const used=[];for(const q of segs){const[n,p,c]=best(q);if(p<MINP)continue;const X=clamp((x(Math.max(q.a,t0))+x(q.b))/2,m.l+42,w-m.r-42);let y=hd+h1-8;while(used.some(u=>Math.abs(u[0]-X)<88&&u[1]==y))y-=16;used.push([X,y]);g+=`<text x="${X}" y="${y}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${n} ${pc(p)}</text>`}
+ g+=`<text x="${m.l}" y="${hd+h1+gap-8}">永续相对指数的折价，两腿合计</text>`;
+ const step=ND.t=='12'?(w<700?108e5:36e5):(w<700?432e5:216e5);for(let t=Math.ceil(t0/step)*step;t<=end;t+=step)g+=`<text x="${x(t)}" y="${Ht-5}" text-anchor="middle">${ND.t=='12'?hm(t):when(t,{day:'2-digit',hour:'2-digit',hour12:false}).replace('日','日 ')}</text>`;
+ const lab=q=>q.node!=null?`<span class="no">${q.node+1}</span>${nodeName(d.nodes[q.node])} <span class="dim">${nodeSub(d.nodes[q.node])}</span>`:'<span class="dim">两个节点之间</span>';
+ const rows=segs.map(q=>{const[n,p,c]=best(q),ok=p>=MINP;return `<tr class="${ok?'':'off'}"><td>${when(q.a)}~${hm(q.b)}</td><td>${lab(q)}</td><td>${pc(q.move)}</td><td>${q.paid?pay(q.paid):'—'}</td><td>${pc(q.short)}</td><td>${pc(q.long)}</td><td>${ok?`<span class="dir" style="background:${tint(c)}">${n} ${pc(p)}</span>`:p>0?'基本保本':'都不赚'}</td><td>${ok?rng(q,n):''}</td></tr>`}).join('');
+ const wins=segs.map(q=>[...best(q),q]).filter(q=>q[1]>=MINP).sort((a,b)=>b[1]-a[1]);
+ box.innerHTML=`<h3>关键时间节点：哪个方向赚钱<span class="key"><i style="background:var(--ink)"></i>做空两腿的累计盈亏（含资金费，未扣成本）：往上走 = 做空赚，往下走 = 做多赚</span><span class="key"><i style="background:${CS}"></i>扣成本后做空赚</span><span class="key"><i style="background:${CL}"></i>扣成本后做多赚</span><span class="wtab">${[['12','最后 12 小时'],['48','48 小时']].map(([k,n])=>`<button class="${k==ND.t?'on':''}" onclick="setND('${k}')">${n}</button>`).join('')}</span></h3>
+ <svg viewBox="0 0 ${w} ${Ht}" height="${Ht}" role="img" aria-label="关键时间节点的盈亏方向">${g}<line class="cur" y1="${hd}" y2="${Ht-20}" stroke="var(--ink2)" style="display:none"/></svg><div class="tip"></div>
+ <div style="margin-bottom:8px">${wins.length?`扣掉 ${pc(d.cost,2,false)} 往返成本后还赚的有 ${wins.length} 段：`+wins.map(([n,p,,q])=>`<b>${when(q.a)}~${hm(q.b)} ${n} ${pc(p)}</b>（挪几分钟：${rng(q,n)}）`).join('，')+'。':'每一段扣掉成本后两个方向都不赚。'}</div>
+ <div class="scroll"><table><tr><th>时间段</th><th>节点</th><th>永续两腿涨跌</th><th>资金费（空头）</th><th>做空净赚</th><th>做多净赚</th><th>有利方向</th><th>挪几分钟进出的结果</th></tr>${rows}</table></div>
+ <div class="dim small" style="margin-top:8px">每段都是两腿同额，按 1 分钟收盘价进出，各扣一次往返成本 ${pc(d.cost,2,false)}；节点取前 1 分钟到后 5 分钟。“挪几分钟”：节点改在之后 1~15 分钟平仓；两个节点之间改成晚进、早出各 0~10 分钟。范围跨过 0，说明赚不赚要看卡点。这是事后回看这一次的结果，不代表下次同一节点还是这个方向。</div>`;
+ const svg=$('svg',box),tip=$('.tip',box),cur=$('.cur',box);
+ svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*w,t=t0+(px-m.l)/(w-m.l-m.r)*(end-t0),i=clamp(Math.round((t-L[0][0])/6e4),0,L.length-1),r=L[i],X=x(r[0]);cur.setAttribute('x1',X);cur.setAttribute('x2',X);cur.style.display='';
+  tip.innerHTML=`<span class="dim">${when(r[0])}</span><br>做空累计 ${pc(r[1]-b0)}<br>折价 ${pc(r[2])}`;tip.style.display='block';const l=X/w*b.width+15;tip.style.left=(l>b.width/2?l-tip.offsetWidth-10:l+10)+'px';tip.style.top=(svg.offsetTop+hd+6)+'px'};
+ svg.onpointerleave=()=>{cur.style.display='none';tip.style.display='none'};
+}
+
+/* 时间轴 */
+function timeline(d){
+ const box=$('#tlsvg'),W=Math.max(300,box.clientWidth),ps=[...d.pairs].sort((a,b)=>a.jump-b.jump),narrow=W<560;
+ const t0=d.now-6*36e5,t1=Math.max(...ps.map(v=>v.jump))+30*36e5,L=narrow?80:100,R=6,top=22,row=30,Hh=top+row*ps.length+8;
+ const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),short=ms=>{const h=Math.floor(ms/36e5),dd=Math.floor(h/24);return ms<=0?'已过':dd?`${dd}天${h%24}时`:`${h}时${Math.floor(ms/6e4)%60}分`};let g='';
+ for(const[a,b]of d.closed||[]){if(b<t0||a>t1)continue;const xa=x(Math.max(a,t0)),xb=x(Math.min(b,t1));g+=`<rect x="${xa}" y="${top-6}" width="${xb-xa}" height="${Hh-top}" fill="var(--shade)"/>`}
+ const day=864e5,off=-8*36e5,pxd=day/(t1-t0)*(W-L-R);// 新加坡零点
+ for(let t=Math.ceil((t0-off)/day)*day+off;t<t1;t+=day){const X=x(t),wd='日一二三四五六'[new Date(t+8*36e5).getUTCDay()];g+=`<line x1="${X}" x2="${X}" y1="${top-6}" y2="${Hh}" stroke="var(--grid)"/>`;
+  if(X<W-18)g+=`<text x="${X+3}" y="12">${pxd<70?new Date(t+8*36e5).getUTCDate():when(t,{month:'2-digit',day:'2-digit'})+' '+wd}</text>`}
+ for(let t=Math.ceil(t0/288e5)*288e5;t<t1;t+=288e5){const closed=(d.closed||[]).some(([a,b])=>t>=a&&t<b);if(!closed)g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${Hh-6}" y2="${Hh}" stroke="var(--ink2)"/>`}
+ ps.forEach((v,i)=>{const y=top+row*i+row/2,xa=x(Math.max(v.ann_from,t0)),xj=x(v.jump);
+  g+=`<text class="lbl" x="0" y="${y+4}">${v.name}</text><line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
+  if(v.ann_from<v.jump&&v.jump>t0)g+=`<rect x="${xa}" y="${y-5}" width="${Math.max(0,xj-xa)}" height="10" rx="3" fill="var(--warn)" opacity=".35"><title>公告窗口：每 5 分钟（跳低前 5 小时内每 5 秒）查一次发行商</title></rect>`;
+  if(v.jump<t0){g+=`<text class="lbl" x="${x(d.now)+10}" y="${y+4}" style="fill:var(--ink2)">${when(v.jump)} 已派息</text>`;return}
+  g+=`<path d="M${xj} ${y-7}L${xj+7} ${y}L${xj} ${y+7}L${xj-7} ${y}Z" fill="${v.jumped?'var(--ink2)':'var(--crit)'}"><title>${v.name} 跳低 ${when(v.jump)}</title></path>`;
+  const lab=v.jumped?'已派息':(narrow?'':`跳低 ${when(v.jump,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})} · `)+'还有 '+short(v.jump-d.now);
+  const xl=Math.min(xj,v.ann_from<v.jump?xa:xj)-8;
+  g+=xj>L+(W-L)*.55?`<text class="lbl" x="${xl}" y="${y+4}" text-anchor="end">${lab}</text>`:`<text class="lbl" x="${xj+12}" y="${y+4}">${lab}</text>`});
+ const xn=x(d.now);g+=`<line x1="${xn}" x2="${xn}" y1="${top-8}" y2="${Hh}" stroke="var(--s1)" stroke-width="2"/><text x="${xn-3}" y="${Hh+13}" text-anchor="end" style="fill:var(--s1)">现在</text>`;
+ g+=`<text x="${W-R}" y="${Hh+13}" text-anchor="end">${narrow?'短竖线 = 资金费 · 黄条 = 公告窗口 · 红菱 = 跳低':'短竖线 = 交易时段的资金费结算 · 黄条 = 公告窗口 · 红菱 = 跳低'}</text>`;
+ box.innerHTML=`<svg viewBox="0 0 ${W} ${Hh+18}" height="${Hh+18}">${g}</svg>`;
+}
+
+/* 操作时间轴：12-29 这一批派息的固定安排，[开始, 结束, 时间, 标题, 说明, 标签, 实时补充]。跳低 12 小时后整块收起 */
+const at=s=>Date.parse('2026-'+s+':00+08:00');
+// 和 PLAN 逐行对应：[动作, 多, 空, 在哪做]
+const LEGS=[
+ ['开仓，两腿等额','—','NVD 合约 + NVDL 合约','同所：币安'],
+ ['不开仓','—','—','—'],
+ ['平掉之前的多单','平 NVD 合约 + NVDL 合约','—','同所：币安'],
+ ['开仓，同股数','NVDL 股票（现货）','NVDL 合约','同所：币安美股 + 币安合约'],
+ ['第 1 步的空单调成等额','—','NVD 合约 + NVDL 合约','同所：币安'],
+ ['开仓，同一只、同股数','Bitget 的 NVD 合约<br>Bitget 的 NVDL 合约<br>Bitget 的 SOXS 合约','币安的 NVD 合约<br>币安的 NVDL 合约<br>币安的 SOXS 合约','跨所：每行是一对，Bitget 公告了哪只才做哪只'],
+ ['跳低后平仓','卖第 4 步的 NVDL 股票<br>平第 6 步的 Bitget 多单','平第 1、4、6 步的币安空单','每对两边一起平。股票 09:00 前不能卖；跨所那对先确认 Bitget 补偿到账']
+];
+const nvdlDev=d=>{const v=d.pairs.find(v=>v.id=='nvd'),x=v&&v.legs.find(l=>l.sym=='NVDL');return x&&x.dev!=null&&!v.jumped?`现在合约比正股${x.dev<0?'便宜':'贵'} ${pc(Math.abs(x.dev),2,false)}${v.est?'（休市估算）':''}，越便宜越不划算；下次资金费空头${pz(x.rate==null?null:-x.rate)}`:''};
+const nvdDev=d=>{const v=d.pairs.find(v=>v.id=='nvd');return v&&v.dev!=null&&!v.jumped?`现在两腿合计折价 ${pc(-v.dev,2,false)}${v.est?'（休市估算）':''}`:''};
+const bgComp=d=>'Bitget：'+d.pairs.filter(v=>v.id!='sqqq').map(v=>{const c=((F[v.id]||{}).comp||{}).bitget;return !c?`${v.name} 读取中`:c.amount?v.legs.map((r,i)=>`${r.sym} ${c.amount[i]?c.amount[i]+' 美元':'未列入'}`).join('、')+`（${c.tag}）`:`${v.name} ${c.tag}`}).join('；');
+const PLAN=[
+ [at('12-25T00:00'),at('12-25T02:00'),'12-25 00:00–02:00','空 NVD+NVDL 窗口','资金费结算后、美股提前收盘前开空。之后到 12-28 早上资金费大概率约为 0。','可选'],
+ [at('12-28T07:00'),at('12-28T09:00'),'12-28 07:00 起','纳指期货重开，只看折价','不多两腿：回放 10 次派息，跳低前一天多到 23:00，扣成本只赚 2 次，平均亏 0.22%。','不开仓',nvdDev],
+ [at('12-28T20:00'),at('12-28T23:00'),'12-28 23:00 前','平掉吃资金费的多单','只平多单，空单不动。越近除息折价越容易突然变深，不赌最后两次资金费。','多单必平'],
+ [at('12-28T22:30'),at('12-29T05:00'),'12-28 22:30–12-29 05:00','买 NVDL 股票 + 空 NVDL 合约','同股数，拿税后约 70% 的派息，币安合约不补派息。最晚 05:00 收盘前买好，也可以提前建。NVDL 不派就亏手续费 + 资金费：手续费来回约 0.18%（股票 0.05%×2，合约吃单 0.04%×2）。','可选',nvdlDev],
+ [at('12-29T04:30'),at('12-29T05:00'),'12-29 05:00','美股收盘，两腿最后配平','按收盘价把两腿名义金额调成相等，之后不再动。','持仓才做'],
+ [at('12-29T08:00'),at('12-29T08:05'),'12-29 08:00–08:05','跨所：多 Bitget 空币安','只做 Bitget 公告列入派息结算的那几只，同一只、同数量；没公告就跳过。资金费结算后几分钟价差拉得最快。','公告才做',bgComp],
+ [at('12-29T09:00'),at('12-29T09:10'),'12-29 09:00','除息，指数跳低','Bitget 只对公告列入的合约向空头收、给多头补；币安不补。','除息']
+];
+function plan(d){
+ const box=$('#plan'),end=PLAN.at(-1)[1],next=PLAN.findIndex(p=>p[0]>d.now);box.style.display=d.now<end+432e5?'':'none';
+ $('h3',box).innerHTML='操作时间轴（新加坡时间）· 12-29 09:00 除息 <span class="dim" style="font-weight:400">第 1–5 步在币安做；只提醒，不下单</span>';
+ $('ol',box).innerHTML=PLAN.map(([a,b,t,name,text,tag,live],i)=>{const c=d.now>=b?'past':d.now>=a?'now':i==next?'next':'',x=live&&c!='past'?live(d):'';
+  return `<li class="${c}"><div class="t">${t}</div><b>${name}</b><p>${text}</p>${x?`<p class="live">${x}</p>`:''}<span class="pills"><span class="pill idle">${tag}</span>${c=='now'?`<span class="pill warn">进行中，剩 ${left(b-d.now)}</span>`:c=='next'?`<span class="pill idle" style="color:var(--s1)">还有 ${left(a-d.now)}</span>`:c=='past'?'<span class="pill idle">已过</span>':''}</span></li>`}).join('');
+ $('.pp',box).innerHTML='<tr><th>时间</th><th>动作</th><th>多</th><th>空</th><th>在哪做</th></tr>'+PLAN.map(([a,b,t],i)=>`<tr class="${d.now>=b?'past':d.now>=a?'now':''}"><td data-l="时间"><span>${i+1}. ${t}</span></td>${LEGS[i].map((x,j)=>`<td data-l="${['动作','多','空','在哪做'][j]}"${x=='—'?' class="nil"':''}><span>${x}</span></td>`).join('')}</tr>`).join('');
+}
+
+/* 总览卡片 */
+function overview(v,d){if(v.recap)return overviewDone(v);const P=v.payout,L=P.left;
+ return `<a class="card ov" href="#${v.id}"><div class="top"><h2>${v.name}</h2>${pills(v)}</div>
+ <div class="when dim">${v.jumped?'已跳低':`<b style="color:var(--ink)">${left(v.jump-d.now)}</b> 后跳低`} · ${when(v.jump)}<br><span class="small">${annText(v,d)}</span></div>
+ <div class="dim small">剩余空间（${P.ts?'按公布派息':'按期望派息'}）${estTag(v)}</div>
+ <div class="big ${tone(L&&L.exp)}">${L?pc(L.exp):v.jumped?'—':'等待行情'}</div>
+ <div class="dim small" style="margin-bottom:8px">${L?(P.ts?`公布派息合计 ${pc(P.bp,2,false)}`:`都派 ${pc(L.mid)} · 都不派 ${pc(L.zero)}`):''}</div>
+ <div class="dim small">已计价比例 <b style="color:var(--ink)">${P.priced_pct==null?'—':P.priced_pct.toFixed(0)+'%'}</b>（${deep(v.excess)}${v.excess!=null&&v.excess<0?'，按 0 计':''}）</div>
+ ${pricedBar(v)}
+ <div class="kv"><span class="dim">${P.ts?'公布派息':'期望派息'}</span><span>${pc(P.scen.exp,2,false)}${P.ts?'':` <span class="dim">都派 ${pc(P.scen.mid,1,false)}</span>`}</span></div>
+ <div class="kv"><span class="dim">下次资金费（空头）</span><span class="${payTone(v)}">${pay(v.pay)}<span class="dim"> / 8h</span></span></div>
+ <div class="kv"><span class="dim">资金费（空头）</span><span>${fundLine(v)}</span></div>
+ <div class="kv"><span class="dim">OI 72h</span><span>${v.legs.map(r=>`${r.sym} ${p1(r.oi72,0)}`).join(' · ')}</span></div></a>`}
+
+/* 详情 */
+function tiles(v,d){if(v.recap)return tilesDone(v);const P=v.payout,L=P.left;
+ const t=(lab,val,sub,cls='')=>`<div class="tile"><div class="lab">${lab}</div><div class="val ${cls}">${val}</div><div class="sub">${sub}</div></div>`;
+ return t(`剩余空间（${P.ts?'按公布派息':'期望'}）`+estTag(v),L?pc(L.exp):'—',L?(P.ts?`按公布派息 ${pc(P.bp,2,false)} 算`:`都派 ${pc(L.mid)} · 都不派 ${pc(L.zero)} · 乐观 ${pc(L.hi)}`):v.jumped?'已跳低':'等待行情',tone(L&&L.exp))+
+ t('已计价比例',P.priced_pct==null?'—':P.priced_pct.toFixed(0)+'%',(v.excess!=null&&v.excess<0?`${deep(v.excess)}（按 0 计）`:`${deep(v.excess)} ÷ ${P.ts?'公布':'期望'}派息 ${pc(P.scen.exp,2,false)}`)+pricedBar(v))+
+ t(`下次资金费（空头）· ${left(v.next_funding-d.now)}后`,pay(v.pay),fundLine(v),payTone(v))+
+ t('OI 72h 变化 · 抢跑迹象',v.legs.map(r=>p1(r.oi72,0)).join(' / '),`${v.legs.map(r=>r.sym).join(' / ')} · ${deep(v.excess)} · 24h 主动净卖 ${v.legs.every(r=>r.flow)?usd(v.legs[0].flow.h24.usdt+v.legs[1].flow.h24.usdt):'—'} U`);
+}
+function waterfall(v){if(v.recap)return recapBox(v);const P=v.payout,L=P.left;
+ if(!L)return `<div class="dim">${v.jumped?'已跳低：看下方“跳低前后”曲线和资金费明细。':'等待行情，算不出剩余空间。'}</div>`;
+ const F=v.fund_left||0,steps=[[P.ts?'公布派息':'期望派息',P.scen.exp],['已计价折价',-P.priced],['到跳低资金费（推算）',-F],['往返成本',-v.cost]];
+ let cum=0;const pts=[0];for(const[,x]of steps){cum+=x;pts.push(cum)}
+ const lo=Math.min(0,...pts),hi=Math.max(...pts,1),X=x=>(x-lo)/(hi-lo)*100;cum=0;let h='';
+ for(const[n,x]of steps){const a=cum,b=cum+x;cum=b;
+  h+=`<span>${n}</span><span class="tr"><i style="left:${X(Math.min(a,b))}%;width:${Math.max(.4,Math.abs(X(b)-X(a)))}%;background:${x>=0?'var(--good)':'var(--neg)'};opacity:.8"></i><u style="left:${X(0)}%"></u></span><span class="v">${Math.abs(x)<.5?'0.00%':(x>0?'+':'−')+(Math.abs(x)/100).toFixed(2)+'%'}</span>`}
+ h+=`<span class="tot">剩余空间</span><span class="tr"><i style="left:${X(Math.min(0,cum))}%;width:${Math.max(.4,Math.abs(X(cum)-X(0)))}%;background:${cum<0?'var(--crit)':cum<25?'var(--warn)':'var(--good)'}"></i><u style="left:${X(0)}%"></u></span><span class="v tot ${tone(cum)}">${pc(cum)}</span>`;
+ if(P.ts)return `<div class="wf">${h}</div>`;
+ const sc=[['都不派',P.scen.zero],['期望（按概率）',P.scen.exp],['都派（中性）',P.scen.mid],['都派（乐观）',P.scen.hi]];
+ return `<div class="wf">${h}</div><table style="margin-top:12px"><tr><th>派息情形</th><th>两腿派息</th><th>剩余空间</th></tr>`+
+ sc.map(([n,x])=>`<tr><td>${n}</td><td>${pc(x,2,false)}</td><td class="${tone(x-P.priced-v.cost-F)}"><b>${pc(x-P.priced-v.cost-F)}</b></td></tr>`).join('')+'</table>';
+}
+function payoutBox(v){const P=v.payout,syms=v.legs.map(r=>r.sym);
+ if(P.ts)return `<h3>派息已公布 · ${when(P.ts)}</h3><table><tr><th>腿</th><th>每股</th><th>占股价</th></tr>${syms.map(s=>`<tr><td>${s}</td><td>${P.amount[s]!=null?P.amount[s]+' 美元':'未列出（按 0）'}</td><td>${pc(P.legs[s][1],2,false)}</td></tr>`).join('')}</table>${v.recap?recapNotes(v):''}`;
+ return `<h3>派息估计（公告前用）</h3><div class="pe"><table><tr><th>腿</th><th>派息概率</th><th>中性派息</th><th>乐观派息</th><th>期望派息</th></tr>`+
+ syms.map(s=>{const[p,m,h]=P.legs[s];return `<tr data-s="${s}"><td>${s}</td><td>${(p*100).toFixed(0)}%</td><td>${(m/100).toFixed(2)}%</td><td>${(h/100).toFixed(2)}%</td><td>${pc(p*m,2,false)}</td></tr>`}).join('')+
+ `</table><div class="dim small" style="margin-top:6px">个人估计，占 12-18 收盘价；官方公布后改用公布金额。</div></div>`;
+}
+const done=v=>v.jumped&&!v.recap;// 已跳低又没有跳低前的快照：不拿跳低后的数去比线
+function meters(v){const lim=v.limits,legs=v.legs,ru=lim.rush,mvs=legs.map(r=>r.mv24).filter(x=>x!=null).map(Math.abs);
+ // part=true：单项到线不触发（疑似抢跑要几项同时到线），最多标黄
+ const m=(name,val,limit,show,lshow,why,part)=>{const r=val==null?null:val/limit,w=r==null?0:clamp(r/1.5,0,1)*100,c=r==null?'var(--track)':r>=1&&!part?'var(--crit)':r>=.6?'var(--warn)':'var(--good)';
+  return `<div class="meter"><div class="row"><span>${name}</span><span><b>${show}</b> <span class="dim small">警报线 ${lshow}</span></span></div><div class="bar"><i style="width:${w}%;background:${c}"></i><u style="left:66.7%"></u></div><div class="why">${why}</div></div>`};
+ const why=v.rush_from>D.now?`三项同时到线才报“疑似抢跑”，${when(v.rush_from)} 起才报`:'三项同时到线才报“疑似抢跑”';
+ return m('折价比常态深',done(v)?null:v.excess,lim.excess,pc(v.excess),pc(lim.excess,2,false),'到线标“不追”')+
+ (!ru||v.recap?'':m('抢跑 1：折价比常态深',done(v)?null:v.excess,ru.excess,pc(v.excess),pc(ru.excess,2,false),why,1)+
+  legs.map((r,i)=>m(`抢跑 ${i+2}：${r.sym} OI 72h`,done(v)?null:r.oi72,ru.oi[i],p1(r.oi72,0),'+'+ru.oi[i]+'%',why,1)).join(''))+
+ m('下次资金费（空头）',done(v)?null:v.pay,lim.funding,pay(v.pay),'付 '+(lim.funding/100).toFixed(2)+'%','到线标“暂停加仓”')+
+ m('累计资金费（空头）',done(v)?null:v.paid,lim.paid,pay(v.paid),'付 '+(lim.paid/100).toFixed(1)+'%',`从 ${when(D.funding_start)} 起，到线停下重算`)+
+ m('单腿 24h 波动（取大）',mvs.length==2?Math.max(...mvs):null,lim.move_pct,mvs.length==2?p1(Math.max(...mvs),1,false):'—',lim.move_pct+'%','到线注意保证金');
+}
+const ls=(r,k)=>[r[k+'72'],r[k]].map(x=>x==null?'—':x.toFixed(2)).join(' → ');
+function table(v,d){
+ const [a,b]=v.legs,row=(n,x,y,z='')=>`<tr><td>${n}</td><td>${x}</td><td>${y}</td><td>${z}</td></tr>`,
+ fl=(r,k)=>r.flow?`${usd(r.flow[k].usdt)} <span class="dim">${p1(r.flow[k].pct,0)}</span>`:'—',
+ both=k=>a.flow&&b.flow?usd(a.flow[k].usdt+b.flow[k].usdt):'—',
+ dep=r=>r.depth?r.depth.map(x=>(x.more?'≥':'')+usd(x.usdt)).join(' / '):v.recap?'当时没存':'—';
+ return `<tr><th></th><th>${a.sym}</th><th>${b.sym}</th><th>两腿合计</th></tr>`+
+ row('折价（相对正股）'+(v.est?'（休市估算）':''),pc(a.dev),pc(b.dev),`<b>${pc(v.dev)}</b> <span class="dim">常态 ${pc(v.normal)}</span>`)+
+ row(`下次资金费（空头）`,pay(a.rate==null?null:-a.rate),pay(b.rate==null?null:-b.rate),`<b>${pay(v.pay)}</b>`)+
+ row('OI（U）',usd(a.oi),usd(b.oi))+
+ row('OI 变化 1h / 24h / 72h',...[a,b].map(r=>[r.oi1,r.oi24,r.oi72].map(x=>p1(x)).join(' / ')))+
+ (v.recap&&a.top==null?'':row('大户持仓多空比 3 天前 → 现在（低于 1 是偏空）',ls(a,'top'),ls(b,'top'))+row('全体账户多空比 3 天前 → 现在',ls(a,'all'),ls(b,'all')))+
+ row('主动净卖 近 1h（负为净买，U / 占成交）',fl(a,'h1'),fl(b,'h1'),both('h1'))+
+ row('主动净卖 近 24h（负为净买，U / 占成交）',fl(a,'h24'),fl(b,'h24'),both('h24'))+
+ row('平空深度：滑点 0.10 / 0.25 / 0.50% 内可买回（U）',dep(a),dep(b))+
+ row(`价格变化 1h / 24h <span class="dim">${v.ref} ${p1(v.ref1)} / ${p1(v.ref24)}</span>`,p1(a.mv1)+' / '+p1(a.mv24),p1(b.mv1)+' / '+p1(b.mv24));
+}
+
+/* 图表 */
+let W=520;const HT=170,M={l:46,r:8,t:8,b:20};
+function frame(x0,x1,vals,fmt){
+ let lo=Math.min(...vals),hi=Math.max(...vals);if(hi-lo<1e-9){lo-=1;hi+=1}
+ const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*mag).find(s=>s>=raw);
+ lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+ const x=t=>M.l+(t-x0)/(x1-x0)*(W-M.l-M.r),y=v=>M.t+(hi-v)/(hi-lo)*(HT-M.t-M.b);let g='';
+ for(let v=lo;v<=hi+step/2;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(Math.abs(v)<step/1e6?0:v)}</text>`;
+ const span=x1-x0,tick=span>2*864e5?864e5:36e5/2,off=tick==864e5?288e5:0;
+ for(let t=Math.ceil((x0+off)/tick)*tick-off;t<x1;t+=tick)if(x(t)<W-30)g+=`<text x="${x(t)}" y="${HT-4}" text-anchor="middle">${when(t,tick==864e5?{month:'2-digit',day:'2-digit'}:{hour:'2-digit',minute:'2-digit',hour12:false})}</text>`;
+ return{x,y,g,lo,hi};
+}
+const path=(pts,f)=>{let s='',pen=0;for(const[t,v]of pts){if(v==null){pen=0;continue}s+=(pen?'L':'M')+f.x(t).toFixed(1)+' '+f.y(v).toFixed(1);pen=1}return s};
+function hover(fig,f,ts,text){
+ const w=W,svg=$('svg',fig),tip=$('.tip',fig),cur=document.createElementNS('http://www.w3.org/2000/svg','line');
+ cur.setAttribute('stroke','var(--ink2)');cur.setAttribute('y1',M.t);cur.setAttribute('y2',HT-M.b);cur.style.display='none';svg.append(cur);
+ svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*w;let i=0,best=1e9;
+  ts.forEach((t,j)=>{const d=Math.abs(f.x(t)-px);if(d<best){best=d;i=j}});
+  const X=f.x(ts[i]);cur.setAttribute('x1',X);cur.setAttribute('x2',X);cur.style.display='';
+  tip.innerHTML=`<span class="dim">${when(ts[i])}</span><br>${text(i)}`;tip.style.display='block';
+  const l=X/w*b.width;tip.style.left=Math.max(0,l>b.width/2?l-tip.offsetWidth-10:l+10)+'px';tip.style.top='30px'};
+ svg.onpointerleave=()=>{cur.style.display='none';tip.style.display='none'};
+}
+function fig(box,title,keys,body){const e=document.createElement('figure');
+ e.innerHTML=`<figcaption><span>${title}</span>${keys.map(([c,n])=>`<span class="key"><i style="background:${c}"></i>${n}</span>`).join('')}</figcaption><svg viewBox="0 0 ${W} ${HT}" preserveAspectRatio="none" role="img" aria-label="${title}">${body}</svg><div class="tip"></div>`;box.append(e);return e}
+const hline=(f,v,label,dash,dy=-4,col='var(--ink2)')=>v<f.lo||v>f.hi?'':`<line x1="${M.l}" x2="${W-M.r}" y1="${f.y(v)}" y2="${f.y(v)}" stroke="${col}" stroke-dasharray="${dash}"/><text x="${W-M.r}" y="${f.y(v)+dy}" text-anchor="end" style="fill:${col}">${label}</text>`;
+function bars(rows,f,w){return rows.map(([t,v])=>{const y0=f.y(0),y=f.y(v),h=Math.max(Math.abs(y-y0),.5);return`<rect x="${f.x(t)-w/2}" y="${Math.min(y,y0)}" width="${w}" height="${h}" rx="1.5" fill="var(--${v<0?'neg':'pos'})"/>`}).join('')}
+function draw(v){
+ const h=H[v.id],box=$(`#${v.id} .charts`);if(!h||!h.t||!h.t.length)return;const[a,b]=v.legs.map(r=>r.sym);
+ if(!box.offsetParent)return;box.innerHTML='';
+ const cols=getComputedStyle(box).gridTemplateColumns.split(' ');W=Math.max(260,Math.round(parseFloat(cols[0])));
+ const t0=h.t[0],t1=v.recap?v.end:Math.max(Date.now(),h.t.at(-1));
+ let pts=h.t.map((t,i)=>[t,h.dev[i]==null?null:h.dev[i]/100]),es=[...h.est];if(!v.recap&&v.dev!=null){pts.push([Date.now(),v.dev/100]);es.push(+v.est)}
+ const line=(v.normal-v.limits.excess)/100,full=(v.normal-v.payout.scen.exp*.85)/100,half=(v.normal-v.payout.scen.exp/2)/100;
+ let f=frame(t0,t1,[...pts.map(p=>p[1]).filter(x=>x!=null),v.normal/100,line,done(v)?line:v.recap?Math.min(half,full):half],x=>x.toFixed(1)+'%'),sh='';
+ for(let i=0;i<h.t.length;i++)if(h.est[i]){let j=i;while(j+1<h.t.length&&h.est[j+1])j++;sh+=`<rect x="${f.x(h.t[i])}" y="${M.t}" width="${f.x(h.t[j])-f.x(h.t[i])}" height="${HT-M.t-M.b}" fill="var(--shade)"/><text x="${f.x(h.t[i])+5}" y="${M.t+12}">休市估算</text>`;i=j}
+ let e=fig(box,'两腿合计折价',[['var(--s1)','折价'],['var(--warn)',(v.payout.ts?'公布':'期望')+'派息已计价 50% / 85%']],sh+f.g+hline(f,v.normal/100,'常态','2 3')+hline(f,line,'不追线','6 3',13)+
+  (done(v)?'':hline(f,half,'计价 50%（减半）','3 3',-4,'var(--warn)')+hline(f,full,'计价 85%（全平）','3 3',-4,'var(--crit)'))+
+  `<path d="${path(pts,f)}" fill="none" stroke="var(--s1)" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`);
+ hover(e,f,pts.map(p=>p[0]),i=>pts[i][1]==null?'无数据':`${p1(pts[i][1],2)}，${deep(v.normal-pts[i][1]*100)}${es[i]?'（估算）':''}`);
+ const cv=v.recap&&v.recap.curve;if(cv){f=frame(t0,t1,[0,25,...cv.map(r=>r[1])].map(x=>x/100),x=>x.toFixed(1)+'%');
+ e=fig(box,'剩余空间，按公布派息和实际资金费回算',[['var(--s1)','剩余空间']],f.g+hline(f,0,'','0')+hline(f,.25,'0.25%','3 3')+`<path d="${path(cv.map(r=>[r[0],r[1]/100]),f)}" fill="none" stroke="var(--s1)" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`);
+ hover(e,f,cv.map(r=>r[0]),i=>`这时进场，剩余 ${pc(cv[i][1])}`)}
+ const fu=h.fund.filter(r=>r[0]>=t0).map(r=>[r[0],(r[1]+r[2])/100,r]);
+ if(fu.length){f=frame(t0,t1,[0,...fu.map(r=>r[1])],x=>x.toFixed(2)+'%');
+ e=fig(box,'每次资金费，两腿合计',[['var(--pos)','空头收'],['var(--neg)','空头付']],f.g+hline(f,0,'','0')+bars(fu,f,10));
+ hover(e,f,fu.map(r=>r[0]),i=>`空头${pay(-fu[i][1]*100)}<br>${a} ${pay(-fu[i][2][1])}，${b} ${pay(-fu[i][2][2])}`)}
+ const oi=h.oi;if(oi[0].length&&oi[1].length){f=frame(t0,t1,[0,...oi.flat().filter(p=>p[0]>=t0).map(p=>p[1])],x=>x.toFixed(0)+'%');
+ const o=oi.map(s=>s.filter(p=>p[0]>=t0)),m=o.map(s=>new Map(s)),ts=o[0].map(p=>p[0]);
+ e=fig(box,'OI（张数），相对 7 天前',[['var(--s1)',a],['var(--s2)',b]],f.g+hline(f,0,'','2 3')+o.map((s,i)=>`<path d="${path(s,f)}" fill="none" stroke="var(--s${i+1})" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join(''));
+ hover(e,f,ts,i=>`${a} ${p1(m[0].get(ts[i]))}<br>${b} ${p1(m[1].get(ts[i]))}`);
+ // 增速用对数：ln(OI_t / OI_t-w) / w，和起点无关，刚上的合约也能比；w 可切 4/8/12/24 小时
+ const wm=OIW*36e5;
+ // 币安 OI 历史偶尔缺整点（如 NVD 12-20 08:00），t−w 缺点时用前后 3 小时内的两点线性插值
+ const at=(s,t)=>{let lo=null,hi=null;for(const p of s){if(p[1]==null)continue;if(p[0]==t)return p[1];if(p[0]<t)lo=p;else{hi=p;break}}return lo&&hi&&hi[0]-lo[0]<=108e5?lo[1]+(hi[1]-lo[1])*(t-lo[0])/(hi[0]-lo[0]):null};
+ const gr=o.map(s=>{const r=s.map(([t,p])=>[t,1+p/100]);return r.map(([t,x])=>{const y=at(r,t-wm);return[t,x>0&&y>0?Math.log(x/y)/OIW*100:null]})});
+ const ac=gr.map(s=>s.map(([t,v])=>{const u=at(s,t-wm);return[t,v!=null&&u!=null?(v-u)/OIW:null]}));
+ for(const[ser,title,pct]of[[gr,'OI 增速，每小时',1],[ac,'OI 增速变化（加速 / 减速），每小时',0]]){
+  const vals=ser.flat().map(p=>p[1]).filter(x=>x!=null);if(!vals.length)continue;
+  f=frame(t0,t1,[0,...vals],x=>(+x.toFixed(3))+(pct?'%':''));const mm=ser.map(s=>new Map(s));
+  const fm=x=>x==null?'—':pct?p1(x,2):(x<0?'−':'+')+Math.abs(x).toFixed(2)+' 个百分点';
+  e=fig(box,title+`（${OIW} 小时）`,[['var(--s1)',a],['var(--s2)',b]],f.g+hline(f,0,'','2 3')+ser.map((s,i)=>`<path d="${path(s,f)}" fill="none" stroke="var(--s${i+1})" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join(''));
+  $('figcaption',e).insertAdjacentHTML('beforeend','<span class="wtab">'+[4,8,12,24].map(w=>`<button class="${w==OIW?'on':''}" onclick="setOIW(${w})">${w}h</button>`).join('')+'</span>');
+  hover(e,f,ts,i=>`${a} ${fm(mm[0].get(ts[i]))}<br>${b} ${fm(mm[1].get(ts[i]))}`)}}
+ const fw=h.flow.filter(r=>r[0]+144e5>t0).map(r=>[Math.max(r[0]+72e5,t0),r[1]+r[2],r]);
+ f=frame(t0,t1,[0,...fw.map(r=>r[1])],usd);
+ e=fig(box,'主动净卖，每 4 小时两腿合计（U）',[['var(--pos)','净卖'],['var(--neg)','净买']],f.g+hline(f,0,'','0')+bars(fw,f,7));
+ hover(e,f,fw.map(r=>r[0]),i=>`两腿 ${usd(fw[i][1])}<br>${a} ${usd(fw[i][2][1])}，${b} ${usd(fw[i][2][2])}`);
+ const j=J[v.id];if(j&&j.length>5){f=frame(j[0][0],j.at(-1)[0],j.flatMap(r=>[r[1],r[2]]),x=>x.toFixed(1)+'%');
+ e=fig(box,'跳低前后，两腿合计涨跌',[['var(--s1)','指数'],['var(--s2)','永续']],f.g+[1,2].map(k=>`<path d="${path(j.map(r=>[r[0],r[k]]),f)}" fill="none" stroke="var(--s${k})" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join(''));
+ hover(e,f,j.map(r=>r[0]),i=>`指数 ${p1(j[i][1],2)}<br>永续 ${p1(j[i][2],2)}`)}
+}
+
+/* 各所 */
+const VN={binance:'币安',bitget:'Bitget',bybit:'Bybit',gate:'Gate',hyperliquid:'Hyperliquid'},F={};
+function venueCard(d,ps){
+ const q=d.venues;if(!q)return;ps=ps.filter(v=>v.legs.every(r=>q[r.sym]));$('#vn').style.display=ps.length?'':'none';
+ const old=x=>x.t&&d.now-x.t>6e4,ok=x=>x&&x.bid!=null&&!old(x),mid=x=>(x.bid+x.ask)/2;
+ const px=x=>!x?'<span class="dim">没上架</span>':x.bid==null?'—':`${x.bid} / ${x.ask}${old(x)?` <span class="g-warn small">${Math.round((d.now-x.t)/6e4)} 分钟前</span>`:''}`;
+ $('#vn table').innerHTML=ps.map(v=>{const S=v.legs.map(r=>r.sym),ref=S.map(s=>q[s].binance);
+  const rows=Object.keys(VN).map(n=>{const x=S.map(s=>q[s][n]),g=x.map((y,i)=>ok(y)&&ok(ref[i])?(mid(y)/mid(ref[i])-1)*1e4:null);
+   return{n,x,g,sum:g.includes(null)?null:g[0]+g[1],rate:x.every(y=>ok(y)&&y.rate!=null)?-x[0].rate-x[1].rate:null}});
+  const full=rows.filter(r=>r.sum!=null).sort((a,b)=>b.sum-a.sum),hi=full[0],lo=full.at(-1);
+  return `<tr class="grp"><td colspan="7"><b>${v.name}</b>${full.length>1?` <span class="dim">两腿合计 ${VN[hi.n]} 最高，${VN[lo.n]} 最低，相差 ${pc(hi.sum-lo.sum,2,false)}</span>`:''}</td></tr>
+  <tr><th>交易所</th><th>${S[0]}</th><th>比币安</th><th>${S[1]}</th><th>比币安</th><th>两腿合计比币安</th><th>下次资金费（空头，两腿）</th></tr>`+
+  rows.map(r=>`<tr><td>${VN[r.n]}</td>`+r.x.map((y,i)=>`<td>${px(y)}</td><td>${r.n=='binance'?'':r.g[i]==null?'—':pc(r.g[i])}</td>`).join('')+
+   `<td>${r.n=='binance'?'':r.sum==null?'—':`<b>${pc(r.sum)}</b>`}</td><td>${r.rate!=null?pay(r.rate):r.x.map((y,i)=>ok(y)&&y.rate!=null?`<span class="dim">只有 ${S[i]}</span> ${pay(-y.rate)}`:'').join('')||'—'}</td></tr>`).join('')}).join('');
+}
+function fundTable(v){
+ const f=F[v.id],box=$(`#${v.id} details.fund table`);if(!f||!f.rows||!f.rows.length)return;const S=v.legs.map(r=>r.sym);
+ const cell=(x,b)=>{const has=x.map(y=>y!=null);if(!has.includes(true))return'—';const t=pay(-x.reduce((a,y)=>a+(y||0),0));
+  return has.includes(false)?`${b?`<b>${t}</b>`:t}<span class="dim">只有 ${S[has.indexOf(true)]}</span>`:`${b?`<b>${t}</b>`:t}<span class="dim">${S.map((s,i)=>`${s} ${pay(-x[i])}`).join(' · ')}</span>`};
+ const cp=n=>f.comp&&f.comp[n]||{},paid=D.now>=v.jump,neg=x=>x&&x.map(y=>-y);
+ const use=f.rows.filter(r=>r[0]>D.funding_start&&r[0]<=v.jump),add=j=>S.map((_,i)=>use.reduce((a,r)=>r[j][i]==null?a:(a||0)+r[j][i],null));
+ box.innerHTML=`<tr><th>结算时间</th>${f.venues.map(n=>`<th>${VN[n]}</th>`).join('')}</tr>`+
+ (use.length?`<tr><td>累计资金费 ${use.length} 次<span class="dim">从 ${when(D.funding_start)} 起</span></td>${f.venues.map((_,j)=>`<td>${cell(add(j+1))}</td>`).join('')}</tr>
+ <tr><td>派息补偿<span class="dim">${when(v.jump)} ${paid?'跳低时收':'跳低时才收'}</span></td>${f.venues.map(n=>{const c=cp(n);return `<td>${c.bp?`${pay(c.bp[0]+c.bp[1])}<span class="dim">${S.map((s,i)=>`${s} ${c.amount[i]}`).join(' · ')} 美元</span><span class="dim">${c.tag}</span>`:`<span class="dim">${c.tag||'—'}</span>`}</td>`}).join('')}</tr>
+ <tr class="sum"><td><b>合计</b><span class="dim">${paid?'资金费 + 派息补偿':'派息补偿有金额的先算上'}</span></td>${f.venues.map((n,j)=>{const a=add(j+1),c=neg(cp(n).bp);if(!c&&(n=='bitget'||n=='gate'))return '<td>—<span class="dim">派息补偿还不知道</span></td>';return `<td>${cell(c?a.map((x,i)=>x==null?null:x+c[i]):a,1)}</td>`}).join('')}</tr>`:'')+
+ [...f.rows].reverse().map(r=>`<tr><td>${when(r[0])}</td>${r.slice(1).map(x=>`<td>${cell(x)}</td>`).join('')}</tr>`).join('');
+}
+
+function fillPE(v){const e=$(`#${v.id} .pebox`);if(e)e.innerHTML=payoutBox(v)}
+let D=null;
+async function get(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()}
+function sorted(d){return [...d.pairs].sort((a,b)=>a.jumped-b.jumped||a.jump-b.jump)}
+async function tick(){
+ try{const d=await get('/etf-div/api/status');if(!d||!d.pairs)return;D=d;const ps=sorted(d);
+  if(!$('#pairs').children.length){$('#pairs').innerHTML=ps.map(v=>`<section class="card" id="${v.id}"><div class="head"><h2>${v.name}</h2><span class="dim small">${when(v.jump)} 跳低 · 参考正股 ${v.ref}</span><span class="fl"></span><span class="dim small asof"></span></div>
+   <div class="tiles"></div>
+   <div class="two"><div class="box"><h3 class="wft"></h3><div class="wfbox"></div></div><div class="box pebox"></div></div>
+   <div class="box nd" style="display:none"></div>
+   <div class="box"><h3>触线监控 · 竖线 = 警报线</h3><div class="meters"></div></div>
+   <details class="fold"><summary>两腿明细</summary><div class="scroll"><table class="m"></table></div></details>
+   <details class="fold curves"><summary>7 天曲线</summary><div class="charts"><span class="dim">正在加载…</span></div></details>
+   <details class="fund"><summary>资金费结算明细：五个所，空头视角，最近 24 次</summary><div class="scroll"><table></table></div><div class="dim small" style="margin-top:6px">大字是两腿合计，小字是每条腿。<b>派息补偿</b>：Bitget 和 Gate 在跳低时向空头收派息、补给多头，占比按跳低前正股价算；这笔不在公开资金费历史里。Bitget 的金额自动读官方公告，Gate 的要手动填。资金费低不等于做空赚，还要看价格跌多少。Hyperliquid 每小时结算，这里把 8 次加总成一档，和其他所对齐。</div></details></section>`).join('');
+   const wide=innerWidth>=980;document.querySelectorAll('details.fold').forEach(e=>{e.open=wide});
+   document.querySelectorAll('details.curves').forEach(e=>e.ontoggle=()=>{const v=D.pairs.find(x=>x.id==e.closest('section').id);e.open&&v&&draw(v)});
+   if(location.hash)setTimeout(()=>{const t=$(location.hash);t&&t.scrollIntoView()},50)}
+  $('#cards').innerHTML=ps.map(v=>overview(v,d)).join('');
+  for(const v of ps){const s=$('#'+v.id);$('.fl',s).innerHTML=pills(v);$('.tiles',s).innerHTML=tiles(v,d);$('.wft',s).textContent=v.recap?'派息复盘：剩余空间与实际结果':`剩余空间拆解（按${v.payout.ts?'公布':'期望'}派息，单腿名义）`;$('.wfbox',s).innerHTML=waterfall(v);$('.asof',s).textContent=v.recap?`${upto(v)} · 下面的行情数字停在跳低前最后一刻 ${when(v.snap,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'';$('.meters',s).innerHTML=meters(v);$('.m',s).innerHTML=table(v,d);fillPE(v)}
+  timeline(d);plan(d);venueCard(d,ps);
+  $('#stamp').textContent=`更新于 ${when(d.now,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})} · 累计资金费从 ${when(d.funding_start)} 算起`;
+  const old=Math.floor((Date.now()-d.now)/6e4);$('#notice').textContent=old>=5?`数据已 ${old} 分钟没有更新，下面是最后一次的结果。`:d.limited?'币安接口限流，盘口、OI 和成交暂停更新，约 5 分钟后恢复。':'';
+ }catch(e){$('#notice').textContent='暂时读不到数据，正在重试。';console.error(e)}
+}
+async function charts(){if(!D)return;for(const v of D.pairs)try{H[v.id]=await get('/etf-div/api/history/'+v.id);if(Date.now()>v.jump-72e5)J[v.id]=await get('/etf-div/api/jump/'+v.id);if(v.frozen&&!(N[v.id]&&N[v.id].line)){N[v.id]=await get('/etf-div/api/nodes/'+v.id);nodes(v)}F[v.id]=await get('/etf-div/api/funding/'+v.id);fundTable(v);draw(D.pairs.find(x=>x.id==v.id))}catch(e){}}
+const every=(f,ms)=>setInterval(()=>document.hidden||f(),ms);
+async function start(){await tick();await charts();D&&plan(D);every(tick,3e4);every(charts,3e5);document.addEventListener('visibilitychange',()=>{document.hidden||tick()})}
+start();let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(D){D.pairs.forEach(draw);D.pairs.forEach(nodes);timeline(D)}},200)});
+</script>
+</body>
+</html>
