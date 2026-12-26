@@ -369,31 +369,40 @@ function table(v,d){
 }
 
 /* 各所持仓：全市场用正文色粗线，其余各一色，最小的用灰虚线 */
-const OX={all:['全市场','var(--ink)'],binance:['币安','var(--x0)'],okx:['OKX','var(--x1)'],bitget:['Bitget','var(--x2)'],bybit:['Bybit','var(--x3)'],kucoin:['KuCoin','var(--x4)'],gate:['Gate','var(--x5)'],hyperliquid:['Hyperliquid','var(--ink2)']},O={};
+const OX={all:['全市场','var(--ink)'],binance:['币安','var(--x0)'],okx:['OKX','var(--x1)'],bitget:['Bitget','var(--x2)'],bybit:['Bybit','var(--x3)'],kucoin:['KuCoin','var(--x4)'],gate:['Gate','var(--x5)']},O={};
 const wan=x=>x==null?'—':(x/1e4).toFixed(x>=1e5?1:2),OIT=[[4,'4h','4 小时'],[8,'8h','8 小时'],[12,'12h','12 小时'],[24,'24h','24 小时'],[72,'3D','3 天'],[168,'7D','7 天']];
-/* 各所上线日期（2026 年，新加坡时间）：官方上线时间，和最早一根 K 线核对过；KuCoin 的 SOXS 和 Hyperliquid 以最早成交为准。新合约要手动加 */
-const LS={NVD:{binance:'12-08',okx:'12-16',bitget:'12-08',bybit:'11-27',kucoin:'12-16',gate:'12-02'},NVDL:{binance:'09-02',okx:'08-27',bitget:'07-20',bybit:'07-21',kucoin:'11-10',gate:'07-23',hyperliquid:'12-01'},
- SOXS:{binance:'07-16',okx:'07-17',bitget:'04-08',bybit:'07-16',kucoin:'05-19',gate:'06-17',hyperliquid:'11-24'},SOXL:{binance:'05-15',okx:'05-19',bitget:'04-08',bybit:'05-19',kucoin:'05-15',gate:'05-14',hyperliquid:'08-07'}};
+/* 各所上线日期（2026 年，新加坡时间）：官方上线时间，和最早一根 K 线核对过；KuCoin 的 SOXS 以最早成交为准。新合约要手动加 */
+const LS={NVD:{binance:'12-08',okx:'12-16',bitget:'12-08',bybit:'11-27',kucoin:'12-16',gate:'12-02'},NVDL:{binance:'09-02',okx:'08-27',bitget:'07-20',bybit:'07-21',kucoin:'11-10',gate:'07-23'},
+ SOXS:{binance:'07-16',okx:'07-17',bitget:'04-08',bybit:'07-16',kucoin:'05-19',gate:'06-17'},SOXL:{binance:'05-15',okx:'05-19',bitget:'04-08',bybit:'05-19',kucoin:'05-15',gate:'05-14'}};
+/* 派息前一周最后一个美股交易日。从那天美股盘中的新加坡零点起算，前面集中建仓的一段就不会把后面的涨跌压扁 */
+function lastWeek(v){
+ const iso=n=>new Date(n*864e5).toISOString().slice(0,10),wd=n=>(n+4)%7;let n=Math.floor((v.jump+288e5)/864e5);
+ n-=(wd(n)+6)%7+1;while(wd(n)%6==0||(D.holidays||[]).includes(iso(n)))n--;
+ return{t:(n+1)*864e5-288e5,day:iso(n).slice(5)};
+}
 function oiFigs(v,d,box){
- const S=v.legs.map(r=>r.sym),H1=36e5,end=d.total[0].at(-1)[0],long=OIH>24,t0=(long?Math.floor(end/H1)*H1:end)-OIH*H1,span=OIT.find(o=>o[0]==OIH)[2];
+ const S=v.legs.map(r=>r.sym),H1=36e5,end=d.total[0].at(-1)[0],wk=lastWeek(v),has=wk.t<=end-H1,win=OIH>0?OIH:has?-1:168,full=Math.floor(end/H1)*H1;
+ const t0=win<0?Math.max(wk.t,full-168*H1):(win>24?full:end)-win*H1,long=end-t0>24*H1,span=win<0?wk.day+' 起':'近 '+OIT.find(o=>o[0]==win)[2];
  // 窗口内的涨跌，以窗口里第一个点为 0；超过 24 小时只画整点，5 分钟的点只有最近一天才有
  const cut=h=>{const p=h.filter(q=>q[0]>=t0&&(!long||q[0]%H1==0||q==h.at(-1)));return p.map(([t,x])=>[t,(x/p[0][1]-1)*100])};
  const lines=S.map((_,i)=>new Map([['all',cut(d.total[i].map(([t,x])=>[t,1+x/100]))],...d.venues.map(x=>[x.id,cut(x.legs[i].hist)])]));
  const chg=(id,i)=>{const p=lines[i].get(id);return p.length>1&&p[0][0]<=t0+H1?p.at(-1)[1]:null};
  S.forEach((s,i)=>{
   const ser=[...lines[i]].filter(([id,p])=>OIP.has(id)&&p.length>1),f=frame(t0,end,[0,...ser.flatMap(r=>r[1].map(p=>p[1]))],x=>+x.toFixed(2)+'%'),ts=[...new Set(ser.flatMap(r=>r[1].map(p=>p[0])))].sort((a,b)=>a-b);
-  const e=fig(box,`${s} 持仓量（张数），近 ${span}涨跌`,ser.map(([id])=>[OX[id][1],OX[id][0]]),f.g+hline(f,0,'','2 3')+[...ser].reverse().map(([id,p])=>`<path d="${path(p,f)}" fill="none" stroke="${OX[id][1]}" stroke-width="${id=='all'?2.6:1.6}" ${id=='hyperliquid'?'stroke-dasharray="4 3"':''} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join(''));
-  $('figcaption span',e).insertAdjacentHTML('afterend','<span class="wtab">'+OIT.map(([w,n])=>`<button class="${w==OIH?'on':''}" onclick="setOIH(${w})">${n}</button>`).join('')+'</span><span style="flex-basis:100%"></span>');
+  const top=ser[0]&&ser[0][1],pk=top&&top.reduce((a,b)=>b[1]>a[1]?b:a),low=top&&(1-(100+top.at(-1)[1])/(100+pk[1]))*100;
+  const e=fig(box,`${s} 持仓量（张数），${win<0?`派息前一周最后一个交易日（${wk.day}）起`:span}涨跌`,ser.map(([id])=>[OX[id][1],OX[id][0]]),f.g+hline(f,0,'','2 3')+[...ser].reverse().map(([id,p])=>`<path d="${path(p,f)}" fill="none" stroke="${OX[id][1]}" stroke-width="${id=='all'?2.6:1.6}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')+(top?`<circle cx="${f.x(pk[0])}" cy="${f.y(pk[1])}" r="4" fill="${OX[ser[0][0]][1]}" stroke="var(--surface)" stroke-width="2"/>`:''));
+  $('figcaption span',e).insertAdjacentHTML('afterend','<span class="wtab">'+[...OIT,...(has?[[-1,wk.day+' 起']]:[])].map(([w,n])=>`<button class="${w==win?'on':''}" ${w<0?`title="派息前一周最后一个美股交易日，从新加坡时间 ${when(wk.t)} 起算"`:''} onclick="setOIH(${w})">${n}</button>`).join('')+'</span><span style="flex-basis:100%"></span>');
+  if(top)$('figcaption',e).insertAdjacentHTML('beforeend',`<span>● ${OX[ser[0][0]][0]}最高 ${when(pk[0])}，${low<.05?'也就是':''}${v.frozen?'最后':'现在'}${low<.05?'':`低 ${low.toFixed(1)}%`}</span>`);
   if(ts.length)hover(e,f,ts,k=>ser.map(([id,p])=>`${OX[id][0]} ${p1(p.findLast(q=>q[0]<=ts[k])?.[1])}`).join('<br>'))});
  const u=x=>x.legs.reduce((a,l,i)=>a+(l.now||0)*(d.px[i]||0),0),rows=d.venues.filter(x=>x.legs.some(l=>l.now!=null)).sort((a,b)=>u(b)-u(a)),sum=S.map((_,i)=>rows.reduce((a,x)=>a+(x.legs[i].now||0),0)),all=rows.reduce((a,x)=>a+u(x),0);
- const mark=id=>`<i style="border-color:${OX[id][1]};${id=='hyperliquid'?'border-top-style:dashed':''}"></i>${OX[id][0]}`;
+ const mark=id=>`<i style="border-color:${OX[id][1]}"></i>${OX[id][0]}`;
  const row=(id,n,U,cls='')=>`<tr class="${cls}"><td>${OX[id][0]}${id=='all'?`（${rows.length} 所）`:''}</td><td>${usd(U)}</td><td>${(U/all*100).toFixed(1)}%</td>${n.map((x,i)=>`<td>${x}</td><td>${p1(chg(id,i))}</td><td>${id=='all'?'':(LS[S[i]]||{})[id]||'—'}</td>`).join('')}</tr>`;
  const first=Math.min(...d.venues[0].legs.map(l=>l.hist[0][0])),lt=rows.filter(x=>x.own&&x.listed.some((on,i)=>on&&(!x.legs[i].hist.length||x.legs[i].hist[0][0]>first+3*H1)));
  const e=document.createElement('div');e.className='oib';
  e.innerHTML=`<div class="pick">${['all',...rows.map(x=>x.id)].map(id=>`<label><input type="checkbox" ${OIP.has(id)?'checked':''} onchange="setOIP('${id}',this.checked)">${mark(id)}</label>`).join('')}</div>
- <details ${OIO.has(v.id)?'open':''}><summary>持仓明细：各所张数、占比、涨跌、上线日期</summary><div class="scroll"><table><tr><th>交易所</th><th>两腿合计（U）</th><th>占比</th>${S.map(s=>`<th>${s}（万张）</th><th>近 ${span}</th><th>${s} 上线</th>`).join('')}</tr>`+
+ <details ${OIO.has(v.id)?'open':''}><summary>持仓明细：各所张数、占比、涨跌、上线日期</summary><div class="scroll"><table><tr><th>交易所</th><th>两腿合计（U）</th><th>占比</th>${S.map(s=>`<th>${s}（万张）</th><th>${span}</th><th>${s} 上线</th>`).join('')}</tr>`+
   row('all',sum.map(wan),all,'all')+rows.map(x=>row(x.id,x.legs.map((l,i)=>x.listed[i]?wan(l.now):'没上架'),u(x))).join('')+
-  `</table></div><div class="dim small" style="margin-top:6px">一张 = 一份 ETF，只算单边：Bitget、Gate、Hyperliquid 公布的是多空相加，已经除以 2。${when(d.t)} 更新，每 5 分钟一次。上线日期是 2026 年、新加坡时间。${lt.length?`${lt.map(x=>OX[x.id][0]).join('、')} 不提供历史，从看板开始记录时起才画线，也从那时起才计入全市场曲线。`:''}没有计入：MEXC（公布的持仓是成交能解释的 11 倍），BingX、XT、CoinW、KCEX、WhiteBIT 等（持仓和成交量对不上）。警报线和下面的增速图仍只看币安。</div></details>`;
+  `</table></div><div class="dim small" style="margin-top:6px">一张 = 一份 ETF，只算单边：Bitget、Gate 公布的是多空相加，已经除以 2。${when(d.t)} 更新，每 5 分钟一次。上线日期是 2026 年、新加坡时间。${lt.length?`${lt.map(x=>OX[x.id][0]).join('、')} 不提供历史，从看板开始记录时起才画线，也从那时起才计入全市场曲线。`:''}没有计入：MEXC（公布的持仓是成交能解释的 11 倍），BingX、XT、CoinW、KCEX、WhiteBIT 等（持仓和成交量对不上），Hyperliquid（占比不到 2%）。警报线和下面的增速图仍只看币安。</div></details>`;
  $('details',e).ontoggle=x=>x.target.open?OIO.add(v.id):OIO.delete(v.id);
  box.append(e);
 }
@@ -406,8 +415,8 @@ function frame(x0,x1,vals,fmt){
  lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
  const x=t=>M.l+(t-x0)/(x1-x0)*(W-M.l-M.r),y=v=>M.t+(hi-v)/(hi-lo)*(HT-M.t-M.b);let g='';
  for(let v=lo;v<=hi+step/2;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(Math.abs(v)<step/1e6?0:v)}</text>`;
- const span=x1-x0,tick=span>2*864e5?864e5:[.5,1,2,4,6].map(k=>k*36e5).find(k=>span<=8*k),off=tick==864e5?288e5:0;
- for(let t=Math.ceil((x0+off)/tick)*tick-off;t<x1;t+=tick)if(x(t)<W-30)g+=`<text x="${x(t)}" y="${HT-4}" text-anchor="middle">${when(t,tick==864e5?{month:'2-digit',day:'2-digit'}:{hour:'2-digit',minute:'2-digit',hour12:false})}</text>`;
+ const span=x1-x0,tick=span>2*864e5?864e5:[.5,1,2,4,6].map(k=>k*36e5).find(k=>span<=8*k),off=288e5;
+ for(let t=Math.ceil((x0+off)/tick)*tick-off;t<x1;t+=tick)if(x(t)<W-30)g+=`<text x="${x(t)}" y="${HT-4}" text-anchor="middle">${when(t,(t+off)%864e5==0?{month:'2-digit',day:'2-digit'}:{hour:'2-digit',minute:'2-digit',hour12:false})}</text>`;
  return{x,y,g,lo,hi};
 }
 const path=(pts,f)=>{let s='',pen=0;for(const[t,v]of pts){if(v==null){pen=0;continue}s+=(pen?'L':'M')+f.x(t).toFixed(1)+' '+f.y(v).toFixed(1);pen=1}return s};
