@@ -27,7 +27,7 @@ a{color:inherit}
 .pill.good{background:var(--goodbg);color:var(--good)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.crit{background:var(--critbg);color:var(--crit)}.pill.idle{background:var(--shade);color:var(--ink2)}
 .pills{display:inline-flex;flex-wrap:wrap;gap:6px}
 /* 时间轴 */
-#tl svg{display:block;width:100%;overflow:visible}#tl text{font-size:11px;fill:var(--ink2)}#tl .lbl{fill:var(--ink);font-size:12px}
+#tl{position:relative}#tl svg{display:block;width:100%;overflow:visible}#tl text{font-size:11px;fill:var(--ink2)}#tl .lbl{fill:var(--ink);font-size:12px}
 /* 操作时间轴 */
 .plan{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:0 14px}
 .plan li{position:relative;padding-top:22px;min-width:0}
@@ -108,7 +108,7 @@ details.fund table{max-width:none}details.fund td{vertical-align:top}details.fun
 </head>
 <body>
 <main>
-<details class="rule" id="rule" style="display:none"><summary><span class="pill warn">规则变更</span><b>币安派息前临时调整 9 个合约：资金费改为每小时结算，12-29 08:30–09:01 只能减仓</b><span class="pill idle st"></span> <a href="https://www.binance.com/zh-CN/support/announcement/detail/5c9953b2665c48bfbc2b21982b03a3ed" target="_blank" rel="noopener">币安公告</a></summary>
+<details class="rule" id="rule" style="display:none"><summary><span class="pill warn">规则变更</span><b>币安派息前临时调整部分ETF杠杆合约费率&amp;交易规则</b><span class="pill idle st"></span> <a href="https://www.binance.com/zh-CN/support/announcement/detail/5c9953b2665c48bfbc2b21982b03a3ed" target="_blank" rel="noopener">币安公告</a></summary>
 <table>
 <tr><td>12-27 00:00 起</td><td>资金费从每 8 小时结算一次改为每小时一次；标记价和指数价的偏离上限从 ±5% 放宽到 ±10%。</td></tr>
 <tr><td>12-29 08:30 起</td><td>只能减仓，不能新开或加仓。</td></tr>
@@ -120,7 +120,7 @@ details.fund table{max-width:none}details.fund td{vertical-align:top}details.fun
 <header><h1>杠杆 ETF 派息套利看板</h1><a class="dim small" href="/zh/boards/">全部看板</a><span class="dim small" id="stamp">正在加载…</span></header>
 <p class="dim small" style="margin:0 0 12px">币安对杠杆 ETF 永续不做派息调整，除息时指数会直接下跳。这里跟踪同时做空一对多空 ETF、拿这段跳低的做法。这是个人研究记录，不构成投资建议。</p>
 <div class="card" id="notice"></div>
-<section class="card" id="tl"><h3>时间轴（新加坡时间）· 灰底 = 美股休市：资金费约为 0，折价按上次收盘估算</h3><div id="tlsvg"></div></section>
+<section class="card" id="tl"><h3>时间轴（新加坡时间）· 从 SQQQ+TQQQ 抢跑那天画起，对照现在这批</h3><div id="tlsvg"></div><div class="tip"></div><div class="dim small">曲线 = 已计价比例：折价比常态多出的部分 ÷ 期望派息（SQQQ+TQQQ 用公布派息），最高画到 100% · 灰底 = 美股休市：资金费约为 0，折价按上次收盘估算 · 短竖线 = 交易时段的资金费结算，12-28 起每小时一次 · 黄条 = 公告窗口 · 菱形 = 跳低</div></section>
 <section class="card" id="plan" style="display:none"><h3></h3><ol class="plan"></ol><h3 style="margin-top:14px">每一步的多空对 · 除第 4 步的 NVDL 股票是现货，其余都是 U 本位永续合约</h3><div class="scroll"><table class="pp"></table></div></section>
 <div class="cards" id="cards"></div>
 <section class="card" id="vn" style="display:none"><h3>各所合约价格（约 30 秒更新一次，已冻结的对不再列出）</h3><div class="scroll"><table></table></div>
@@ -253,55 +253,71 @@ function nodes(v){
 }
 
 /* 时间轴 */
+// 抢跑节点：开始看币安 5 分钟持仓量，见顶是 SQQQ 持仓最高的时刻；每批派息手动填
+const MARKS={sqqq:[['12-18T09:40','抢跑开始'],['12-22T08:00','持仓见顶']],nvd:[['12-24T16:00','抢跑开始'],['12-26T20:50','币安公告']]};
 function timeline(d){
  const box=$('#tlsvg'),W=Math.max(300,box.clientWidth),ps=[...d.pairs].sort((a,b)=>a.jump-b.jump),narrow=W<560;
- const t0=d.now-6*36e5,t1=Math.max(...ps.map(v=>v.jump))+30*36e5,L=narrow?80:100,R=6,top=22,row=30,Hh=top+row*ps.length+8;
- const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),short=ms=>{const h=Math.floor(ms/36e5),dd=Math.floor(h/24);return ms<=0?'已过':dd?`${dd}天${h%24}时`:`${h}时${Math.floor(ms/6e4)%60}分`};let g='';
- for(const[a,b]of d.closed||[]){if(b<t0||a>t1)continue;const xa=x(Math.max(a,t0)),xb=x(Math.min(b,t1));g+=`<rect x="${xa}" y="${top-6}" width="${xb-xa}" height="${Hh-top}" fill="var(--shade)"/>`}
+ const t0=Math.min(...ps.map(v=>lastWeek(v).t))-288e5,t1=Math.max(...ps.map(v=>v.jump))+864e5,L=narrow?80:100,R=6,top=22,row=narrow?56:72,Hh=top+row*ps.length+8;
+ const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),short=ms=>{const h=Math.floor(ms/36e5),dd=Math.floor(h/24);return dd?`${dd}天${h%24}时`:`${h}时${Math.floor(ms/6e4)%60}分`};let g='';
+ // 每对的已计价比例：[时间, %, 折价]。休市时段从曲线里的估算标记还原，现在和以后的用服务器给的
+ const C={},shut=[...(d.closed||[])];
+ for(const v of ps){const h=H[v.id],exp=v.payout.scen.exp,c=C[v.id]=[];if(!h||!h.t)continue;let s=null;
+  h.t.forEach((t,i)=>{if(h.est[i])s??=t;else if(s){shut.push([s,t]);s=null}if(t>=t0&&t<v.jump&&h.dev[i]!=null)c.push([t,(v.normal-h.dev[i])/exp*100,h.dev[i]])});
+  if(s)shut.push([s,h.t.at(-1)]);if(!v.jumped&&v.dev!=null)c.push([d.now,v.excess/exp*100,v.dev])}
+ const closed=t=>shut.some(([a,b])=>t>=a&&t<b);
+ for(const[a,b]of shut){if(b<t0||a>t1)continue;const xa=x(Math.max(a,t0)),xb=x(Math.min(b,t1));g+=`<rect x="${xa}" y="${top-6}" width="${xb-xa}" height="${Hh-top}" fill="var(--shade)"/>`}
  const day=864e5,off=-8*36e5,pxd=day/(t1-t0)*(W-L-R);// 新加坡零点
  for(let t=Math.ceil((t0-off)/day)*day+off;t<t1;t+=day){const X=x(t),wd='日一二三四五六'[new Date(t+8*36e5).getUTCDay()];g+=`<line x1="${X}" x2="${X}" y1="${top-6}" y2="${Hh}" stroke="var(--grid)"/>`;
   if(X<W-18)g+=`<text x="${X+3}" y="12">${pxd<70?new Date(t+8*36e5).getUTCDate():when(t,{month:'2-digit',day:'2-digit'})+' '+wd}</text>`}
- for(let t=Math.ceil(t0/288e5)*288e5;t<t1;t+=288e5){const closed=(d.closed||[]).some(([a,b])=>t>=a&&t<b);if(!closed)g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${Hh-6}" y2="${Hh}" stroke="var(--ink2)"/>`}
- ps.forEach((v,i)=>{const y=top+row*i+row/2,xa=x(Math.max(v.ann_from,t0)),xj=x(v.jump);
-  g+=`<text class="lbl" x="0" y="${y+4}">${v.name}</text><line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/>`;
-  if(v.ann_from<v.jump&&v.jump>t0)g+=`<rect x="${xa}" y="${y-5}" width="${Math.max(0,xj-xa)}" height="10" rx="3" fill="var(--warn)" opacity=".35"><title>公告窗口：每 5 分钟（跳低前 5 小时内每 5 秒）查一次发行商</title></rect>`;
-  if(v.jump<t0){g+=`<text class="lbl" x="${x(d.now)+10}" y="${y+4}" style="fill:var(--ink2)">${when(v.jump)} 已派息</text>`;return}
-  g+=`<path d="M${xj} ${y-7}L${xj+7} ${y}L${xj} ${y+7}L${xj-7} ${y}Z" fill="${v.jumped?'var(--ink2)':'var(--crit)'}"><title>${v.name} 跳低 ${when(v.jump)}</title></path>`;
-  const lab=v.jumped?'已派息':(narrow?'':`跳低 ${when(v.jump,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})} · `)+'还有 '+short(v.jump-d.now);
-  const xl=Math.min(xj,v.ann_from<v.jump?xa:xj)-8;
-  g+=xj>L+(W-L)*.55?`<text class="lbl" x="${xl}" y="${y+4}" text-anchor="end">${lab}</text>`:`<text class="lbl" x="${xj+12}" y="${y+4}">${lab}</text>`});
- const xn=x(d.now);g+=`<line x1="${xn}" x2="${xn}" y1="${top-8}" y2="${Hh}" stroke="var(--s1)" stroke-width="2"/><text x="${xn-3}" y="${Hh+13}" text-anchor="end" style="fill:var(--s1)">现在</text>`;
- g+=`<text x="${W-R}" y="${Hh+13}" text-anchor="end">${narrow?'短竖线 = 资金费 · 黄条 = 公告窗口 · 红菱 = 跳低':'短竖线 = 交易时段的资金费结算 · 黄条 = 公告窗口 · 红菱 = 跳低'}</text>`;
+ const h0=at('12-27T00:00'),h1=at('12-29T09:01');// 币安临时改成每小时结算的时段
+ for(let t=Math.ceil(t0/36e5)*36e5;t<t1;t+=36e5)if((t%288e5==0||t>h0&&t<h1)&&!closed(t))g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${Hh-6}" y2="${Hh}" stroke="var(--ink2)"/>`;
+ ps.forEach((v,i)=>{const yt=top+row*i,y0=yt+row-8,hh=row-24,y=p=>y0-Math.min(Math.max(p,0),105)/100*hh,c=C[v.id],xj=x(v.jump),last=c.at(-1);
+  g+=`<text class="lbl" x="0" y="${y0-12}">${v.name}</text>${last?`<text x="0" y="${y0+3}">${v.jumped?'跳低前 ':'已计价 '}${last[1].toFixed(0)}%</text>`:''}<line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>`;
+  if(c.length>1){const s=c.map((p,j)=>(j?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+   g+=`<path d="${s}L${x(last[0]).toFixed(1)} ${y0}L${x(c[0][0]).toFixed(1)} ${y0}Z" fill="var(--s1)" opacity=".15"/><path d="${s}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`}
+  if(v.ann_from<v.jump&&!v.jumped)g+=`<rect x="${x(v.ann_from)}" y="${y0-5}" width="${xj-x(v.ann_from)}" height="10" rx="3" fill="var(--warn)" opacity=".35"/>`;
+  for(const[s,n]of MARKS[v.id]||[]){const t=at(s),p=c.findLast(q=>q[0]<=t);if(t<t0)continue;
+   g+=`<circle cx="${x(t)}" cy="${y(p?p[1]:0)}" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><text class="lbl" x="${x(t)-4}" y="${yt+9}">${narrow?n.replace('开始',''):n+' '+when(t)}</text>`}
+  g+=`<path d="M${xj} ${y0-7}L${xj+7} ${y0}L${xj} ${y0+7}L${xj-7} ${y0}Z" fill="${v.jumped?'var(--ink2)':'var(--crit)'}"/>`;
+  if(v.jumped||!narrow)g+=`<text class="lbl" x="${xj+12}" y="${y0+4}"${v.jumped?' style="fill:var(--ink2)"':''}>${v.jumped?(narrow?'':when(v.jump)+' ')+'已派息':'还有 '+short(v.jump-d.now)}</text>`});
+ const xn=x(d.now);if(d.now<t1)g+=`<line x1="${xn}" x2="${xn}" y1="${top-8}" y2="${Hh}" stroke="var(--s1)" stroke-width="2"/><text x="${xn-3}" y="${Hh+13}" text-anchor="end" style="fill:var(--s1)">现在</text>`;
  box.innerHTML=`<svg viewBox="0 0 ${W} ${Hh+18}" height="${Hh+18}">${g}</svg>`;
+ const tip=$('#tl .tip');
+ box.onpointermove=e=>{const b=box.getBoundingClientRect(),px=e.clientX-b.left,t=t0+(px*W/b.width-L)/(W-L-R)*(t1-t0),r=ps.map(v=>{const p=C[v.id].findLast(q=>q[0]<=t);return p&&t-p[0]<18e5?`${v.name} 折价 ${pc(-p[2],2,false)}，已计价 ${p[1].toFixed(0)}%`:''}).filter(Boolean);
+  tip.style.display=r.length?'block':'none';tip.innerHTML=`<span class="dim">${when(t)}</span><br>${r.join('<br>')}`;const l=px+box.offsetLeft;tip.style.left=(px>b.width/2?l-tip.offsetWidth-12:l+12)+'px';tip.style.top=box.offsetTop+top+'px'};
+ box.onpointerleave=()=>{tip.style.display='none'};
 }
 
 /* 操作时间轴：12-29 这一批派息的固定安排，[开始, 结束, 时间, 标题, 说明, 标签, 实时补充]。跳低 12 小时后整块收起 */
 const at=s=>Date.parse('2026-'+s+':00+08:00');
 // 和 PLAN 逐行对应：[动作, 多, 空, 在哪做]
 const LEGS=[
- ['开仓，两腿等额','—','NVD 合约 + NVDL 合约','同所：币安'],
+ ['不用操作','—','—','—'],
  ['不开仓','—','—','—'],
  ['平掉之前的多单','平 NVD 合约 + NVDL 合约','—','同所：币安'],
  ['开仓，同股数','NVDL 股票（现货）','NVDL 合约','同所：币安美股 + 币安合约'],
- ['第 1 步的空单调成等额','—','NVD 合约 + NVDL 合约','同所：币安'],
+ ['手上的空单调成等额','—','NVD 合约 + NVDL 合约','同所：币安'],
  ['开仓，同一只、同股数','Bitget 的 NVD 合约<br>Bitget 的 NVDL 合约<br>Bitget 的 SOXS 合约','币安的 NVD 合约<br>币安的 NVDL 合约<br>币安的 SOXS 合约','跨所：每行是一对，Bitget 公告了哪只才做哪只'],
- ['跳低后平仓','卖第 4 步的 NVDL 股票<br>平第 6 步的 Bitget 多单','平第 1、4、6 步的币安空单','每对两边一起平。股票 09:00 前不能卖；跨所那对先确认 Bitget 补偿到账']
+ ['跳低后平仓','卖第 4 步的 NVDL 股票<br>平第 6 步的 Bitget 多单','平币安空单','每对两边一起平。股票 09:00 前不能卖；跨所那对先确认 Bitget 补偿到账']
 ];
 const nvdlDev=d=>{const v=d.pairs.find(v=>v.id=='nvd'),x=v&&v.legs.find(l=>l.sym=='NVDL');return x&&x.dev!=null&&!v.jumped?`现在合约比正股${x.dev<0?'便宜':'贵'} ${pc(Math.abs(x.dev),2,false)}${v.est?'（休市估算）':''}，越便宜越不划算；下次资金费空头${pz(x.rate==null?null:-x.rate)}`:''};
 const nvdDev=d=>{const v=d.pairs.find(v=>v.id=='nvd');return v&&v.dev!=null&&!v.jumped?`现在两腿合计折价 ${pc(-v.dev,2,false)}${v.est?'（休市估算）':''}`:''};
 const bgComp=d=>'Bitget：'+d.pairs.filter(v=>v.id!='sqqq').map(v=>{const c=((F[v.id]||{}).comp||{}).bitget;return !c?`${v.name} 读取中`:c.amount?v.legs.map((r,i)=>`${r.sym} ${c.amount[i]?c.amount[i]+' 美元':'未列入'}`).join('、')+`（${c.tag}）`:`${v.name} ${c.tag}`}).join('；');
+// 每小时结算后空头到跳低还要付多少：按折价不变估。每 8 小时约付“平均折价 − 0.1%”，用 SQQQ 和 NVD 12-22 至 12-25 的实际结算核对过，折价浅时会偏高
+const hourCost=d=>{const v=d.pairs.find(v=>v.id=='nvd');if(!v||v.dev==null||v.jumped)return'';const n=Math.ceil((v.jump-Math.max(d.now,at('12-28T09:00')))/36e5),c=Math.max(0,-v.dev-10)/8*n;
+ return `按现在折价 ${pc(-v.dev,2,false)} 不变估，${d.now<at('12-28T09:00')?'12-28 09:00 起':'到除息还有'} ${n} 次结算，空头合计约付 ${pc(c,1,false)}，多头收同样多`};
 const PLAN=[
- [at('12-25T00:00'),at('12-25T02:00'),'12-25 00:00–02:00','空 NVD+NVDL 窗口','资金费结算后、美股提前收盘前开空。之后到 12-28 早上资金费大概率约为 0。','可选'],
- [at('12-28T07:00'),at('12-28T09:00'),'12-28 07:00 起','纳指期货重开，只看折价','不多两腿：回放 10 次派息，跳低前一天多到 23:00，扣成本只赚 2 次，平均亏 0.22%。','不开仓',nvdDev],
- [at('12-28T20:00'),at('12-28T23:00'),'12-28 23:00 前','平掉吃资金费的多单','只平多单，空单不动。越近除息折价越容易突然变深，不赌最后几次资金费。','多单必平'],
- [at('12-28T22:30'),at('12-29T05:00'),'12-28 22:30–12-29 05:00','买 NVDL 股票 + 空 NVDL 合约','同股数，拿税后约 70% 的派息，币安合约不补派息。最晚 05:00 收盘前买好，也可以提前建。NVDL 不派就亏手续费 + 资金费：手续费来回约 0.18%（股票 0.05%×2，合约吃单 0.04%×2）。','可选',nvdlDev],
- [at('12-29T04:30'),at('12-29T05:00'),'12-29 05:00','美股收盘，两腿最后配平','按收盘价把两腿名义金额调成相等，之后不再动。','持仓才做'],
- [at('12-29T08:00'),at('12-29T08:05'),'12-29 08:00–08:05','跨所：多 Bitget 空币安','只做 Bitget 公告列入派息结算的那几只，同一只、同数量；没公告就跳过。资金费结算后几分钟价差拉得最快。08:30 起币安只能减仓，空单就开不了了。','公告才做',bgComp],
- [at('12-29T09:00'),at('12-29T09:10'),'12-29 09:00','除息，指数跳低','Bitget 只对公告列入的合约向空头收、给多头补；币安不补。','除息']
+ [at('12-27T00:00'),at('12-29T08:30'),'12-27 00:00 起','资金费改每小时结算','单次约为原来的 1/8，一天合计差不多。周末接近 0，12-28 09:00 美股夜盘开了才明显。标记价偏离上限放宽到 ±10%，带杠杆的仓位多留保证金。','规则变化',hourCost],
+ [at('12-28T07:00'),at('12-28T09:00'),'12-28 07:00 起','纳指期货重开，只看折价','不多两腿：回放 10 次派息，跳低前一天多到 23:00，扣成本只赚 2 次，平均亏 0.22%（按旧的 8 小时结算算）。','不开仓',nvdDev],
+ [at('12-28T20:00'),at('12-28T23:00'),'12-28 23:00 前','平掉吃资金费的多单','只平多单，空单不动。越近除息折价越容易突然变深，不赌最后几次资金费。拖到 08:30 以后只剩减仓单，盘口可能很薄。','多单必平'],
+ [at('12-28T22:30'),at('12-29T05:00'),'12-28 22:30–12-29 05:00','买 NVDL 股票 + 空 NVDL 合约','同股数，拿税后约 70% 的派息，币安合约不补派息。最晚 05:00 收盘前买好，也可以提前建，但空单每小时都要结算资金费。NVDL 不派就亏手续费 + 资金费：手续费来回约 0.18%（股票 0.05%×2，合约吃单 0.04%×2）。','可选',nvdlDev],
+ [at('12-29T04:30'),at('12-29T05:00'),'12-29 05:00','美股收盘，两腿最后配平','按收盘价把两腿名义金额调成相等，之后不再动。08:30 起想加也加不了。','持仓才做'],
+ [at('12-29T08:00'),at('12-29T08:25'),'12-29 08:00–08:25','跨所：多 Bitget 空币安','只做 Bitget 公告列入派息结算的那几只，同一只、同数量；没公告就跳过。这是最后的开仓时间；币安空单还要过 09:00 那次资金费，开仓前先看预测费率。','公告才做',bgComp],
+ [at('12-29T08:30'),at('12-29T09:01'),'12-29 08:30–09:01','币安只能减仓，09:00 除息跳低','09:00 是最后一次按小时结算，同时指数跳低。Bitget 只对公告列入的合约向空头收、给多头补；币安不补。09:01 起恢复开仓，资金费回到每 8 小时一次。','除息']
 ];
 function plan(d){
  const box=$('#plan'),end=PLAN.at(-1)[1],next=PLAN.findIndex(p=>p[0]>d.now);box.style.display=d.now<end+432e5?'':'none';
- $('h3',box).innerHTML='操作时间轴（新加坡时间）· 12-29 09:00 除息 <span class="dim" style="font-weight:400">第 1–5 步在币安做；只提醒，不下单</span>';
+ $('h3',box).innerHTML='操作时间轴（新加坡时间）· 12-29 09:00 除息 <span class="dim" style="font-weight:400">已按币安 12-26 的新规则改过；只提醒，不下单</span>';
  $('ol',box).innerHTML=PLAN.map(([a,b,t,name,text,tag,live],i)=>{const c=d.now>=b?'past':d.now>=a?'now':i==next?'next':'',x=live&&c!='past'?live(d):'';
   return `<li class="${c}"><div class="t">${t}</div><b>${name}</b><p>${text}</p>${x?`<p class="live">${x}</p>`:''}<span class="pills"><span class="pill idle">${tag}</span>${c=='now'?`<span class="pill warn">进行中，剩 ${left(b-d.now)}</span>`:c=='next'?`<span class="pill idle" style="color:var(--s1)">还有 ${left(a-d.now)}</span>`:c=='past'?'<span class="pill idle">已过</span>':''}</span></li>`}).join('');
  $('.pp',box).innerHTML='<tr><th>时间</th><th>动作</th><th>多</th><th>空</th><th>在哪做</th></tr>'+PLAN.map(([a,b,t],i)=>`<tr class="${d.now>=b?'past':d.now>=a?'now':''}"><td data-l="时间"><span>${i+1}. ${t}</span></td>${LEGS[i].map((x,j)=>`<td data-l="${['动作','多','空','在哪做'][j]}"${x=='—'?' class="nil"':''}><span>${x}</span></td>`).join('')}</tr>`).join('');
@@ -550,7 +566,7 @@ async function tick(){
 }
 async function charts(){if(!D)return;for(const v of D.pairs)try{H[v.id]=await get('/etf-div/api/history/'+v.id);if(Date.now()>v.jump-72e5)J[v.id]=await get('/etf-div/api/jump/'+v.id);O[v.id]=await get('/etf-div/api/oi/'+v.id).catch(()=>null);if(v.frozen&&!(N[v.id]&&N[v.id].line)){N[v.id]=await get('/etf-div/api/nodes/'+v.id);nodes(v)}F[v.id]=await get('/etf-div/api/funding/'+v.id);fundTable(v);draw(D.pairs.find(x=>x.id==v.id))}catch(e){}}
 const every=(f,ms)=>setInterval(()=>document.hidden||f(),ms);
-async function start(){await tick();await charts();D&&plan(D);every(tick,3e4);every(charts,3e5);document.addEventListener('visibilitychange',()=>{document.hidden||tick()})}
+async function start(){await tick();await charts();D&&(plan(D),timeline(D));every(tick,3e4);every(charts,3e5);document.addEventListener('visibilitychange',()=>{document.hidden||tick()})}
 start();let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(D){D.pairs.forEach(draw);D.pairs.forEach(nodes);timeline(D)}},200)});
 </script>
 </body>
