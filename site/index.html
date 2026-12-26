@@ -8,9 +8,11 @@
 <link rel="icon" href="data:,">
 <style>
 :root{color-scheme:light;--page:#f5f5f3;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e1;--grid:#eeeeeb;--shade:#efefec;--track:#ececea;
---s1:#257de0;--s2:#f47230;--pos:#257de0;--neg:#dc3c3d;--good:#0aac23;--warn:#e9a100;--crit:#dc3c3d;--goodbg:#0aac2318;--warnbg:#fbb31522;--critbg:#dc3c3d18}
+--s1:#257de0;--s2:#f47230;--pos:#257de0;--neg:#dc3c3d;--good:#0aac23;--warn:#e9a100;--crit:#dc3c3d;--goodbg:#0aac2318;--warnbg:#fbb31522;--critbg:#dc3c3d18;
+--x0:#257de0;--x1:#f47230;--x2:#00b894;--x3:#f2a600;--x4:#ee7fac;--x5:#008a17}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--grid:#262626;--shade:#232323;--track:#2a2a2a;
---s1:#338ced;--s2:#e76624;--pos:#338ced;--neg:#eb6263;--good:#2bc148;--warn:#fbb315;--crit:#eb6263}}
+--s1:#338ced;--s2:#e76624;--pos:#338ced;--neg:#eb6263;--good:#2bc148;--warn:#fbb315;--crit:#eb6263;
+--x0:#338ced;--x1:#e76624;--x2:#00a888;--x3:#d28e05;--x4:#e24d8b;--x5:#0aac23}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
 main{max-width:1240px;margin:0 auto;padding:18px 16px 48px}
@@ -80,6 +82,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;margin-bottom
 .key{display:inline-flex;align-items:center;gap:5px;color:var(--ink2);font-size:12px}
 .key i{width:12px;height:3px;border-radius:2px}
 .wtab{margin-left:auto;display:inline-flex;gap:3px}.wtab button{font:12px/1.4 inherit;padding:0 6px;border:1px solid var(--line);background:none;color:var(--ink2);border-radius:4px;cursor:pointer}.wtab button.on{color:inherit;border-color:var(--ink2)}
+.oib{grid-column:1/-1;min-width:0}.oib label{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.oib input{margin:0;accent-color:var(--ink2)}.oib i{width:16px;height:0;border-top:3px solid}.oib tr.all td{font-weight:600}.oib .pick{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.oib table{max-width:none}.oib .key i{width:12px;border-top-width:3px}
 .charts svg{display:block;width:100%;height:170px;overflow:visible}
 .charts svg text{font-size:11px;fill:var(--ink2)}
 .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;white-space:nowrap;z-index:2;display:none;box-shadow:0 2px 8px #0002}
@@ -126,6 +129,10 @@ details.fund table{max-width:none}details.fund td{vertical-align:top}details.fun
 const $=(s,r=document)=>r.querySelector(s),H={},J={};
 let OIW=+(()=>{try{return localStorage.getItem('oiw')}catch(e){}})()||4;
 function setOIW(w){OIW=w;try{localStorage.setItem('oiw',w)}catch(e){}if(D)D.pairs.forEach(v=>draw(v))}
+let OIP=new Set((()=>{try{return JSON.parse(localStorage.getItem('oip'))}catch(e){}})()||['all','binance']);
+let OIH=+(()=>{try{return localStorage.getItem('oih')}catch(e){}})()||168;const OIO=new Set();
+function setOIH(w){OIH=w;try{localStorage.setItem('oih',w)}catch(e){}if(D)D.pairs.forEach(v=>draw(v))}
+function setOIP(id,on){on?OIP.add(id):OIP.delete(id);try{localStorage.setItem('oip',JSON.stringify([...OIP]))}catch(e){}if(D)D.pairs.forEach(v=>draw(v))}
 const p1=(x,d=1,sign=true)=>{if(x==null||isNaN(x))return'—';const s=Math.abs(x).toFixed(d);return(+s?x<0?'−':sign?'+':'':'')+s+'%'};
 const pc=(bp,d=2,sign=true)=>p1(bp==null?null:bp/100,d,sign);
 const usd=x=>{if(x==null)return'—';const a=Math.abs(x),s=x<0?'−':'';return s+(a>=1e8?(a/1e8).toFixed(2)+' 亿':a>=1e4?(a/1e4).toFixed(a>=1e6?0:1)+' 万':a.toFixed(0))};
@@ -352,13 +359,43 @@ function table(v,d){
  return `<tr><th></th><th>${a.sym}</th><th>${b.sym}</th><th>两腿合计</th></tr>`+
  row('折价（相对正股）'+(v.est?'（休市估算）':''),pc(a.dev),pc(b.dev),`<b>${pc(v.dev)}</b> <span class="dim">常态 ${pc(v.normal)}</span>`)+
  row(`下次资金费（空头）`,pay(a.rate==null?null:-a.rate),pay(b.rate==null?null:-b.rate),`<b>${pay(v.pay)}</b>`)+
- row('OI（U）',usd(a.oi),usd(b.oi))+
- row('OI 变化 1h / 24h / 72h',...[a,b].map(r=>[r.oi1,r.oi24,r.oi72].map(x=>p1(x)).join(' / ')))+
+ row('币安 OI（U）',usd(a.oi),usd(b.oi))+
+ row('币安 OI 变化 1h / 24h / 72h',...[a,b].map(r=>[r.oi1,r.oi24,r.oi72].map(x=>p1(x)).join(' / ')))+
  (v.recap&&a.top==null?'':row('大户持仓多空比 3 天前 → 现在（低于 1 是偏空）',ls(a,'top'),ls(b,'top'))+row('全体账户多空比 3 天前 → 现在',ls(a,'all'),ls(b,'all')))+
  row('主动净卖 近 1h（负为净买，U / 占成交）',fl(a,'h1'),fl(b,'h1'),both('h1'))+
  row('主动净卖 近 24h（负为净买，U / 占成交）',fl(a,'h24'),fl(b,'h24'),both('h24'))+
  row('平空深度：滑点 0.10 / 0.25 / 0.50% 内可买回（U）',dep(a),dep(b))+
  row(`价格变化 1h / 24h <span class="dim">${v.ref} ${p1(v.ref1)} / ${p1(v.ref24)}</span>`,p1(a.mv1)+' / '+p1(a.mv24),p1(b.mv1)+' / '+p1(b.mv24));
+}
+
+/* 各所持仓：全市场用正文色粗线，其余各一色，最小的用灰虚线 */
+const OX={all:['全市场','var(--ink)'],binance:['币安','var(--x0)'],okx:['OKX','var(--x1)'],bitget:['Bitget','var(--x2)'],bybit:['Bybit','var(--x3)'],kucoin:['KuCoin','var(--x4)'],gate:['Gate','var(--x5)'],hyperliquid:['Hyperliquid','var(--ink2)']},O={};
+const wan=x=>x==null?'—':(x/1e4).toFixed(x>=1e5?1:2),OIT=[[4,'4h','4 小时'],[8,'8h','8 小时'],[12,'12h','12 小时'],[24,'24h','24 小时'],[72,'3D','3 天'],[168,'7D','7 天']];
+/* 各所上线日期（2026 年，新加坡时间）：官方上线时间，和最早一根 K 线核对过；KuCoin 的 SOXS 和 Hyperliquid 以最早成交为准。新合约要手动加 */
+const LS={NVD:{binance:'12-08',okx:'12-16',bitget:'12-08',bybit:'11-27',kucoin:'12-16',gate:'12-02'},NVDL:{binance:'09-02',okx:'08-27',bitget:'07-20',bybit:'07-21',kucoin:'11-10',gate:'07-23',hyperliquid:'12-01'},
+ SOXS:{binance:'07-16',okx:'07-17',bitget:'04-08',bybit:'07-16',kucoin:'05-19',gate:'06-17',hyperliquid:'11-24'},SOXL:{binance:'05-15',okx:'05-19',bitget:'04-08',bybit:'05-19',kucoin:'05-15',gate:'05-14',hyperliquid:'08-07'}};
+function oiFigs(v,d,box){
+ const S=v.legs.map(r=>r.sym),H1=36e5,end=d.total[0].at(-1)[0],long=OIH>24,t0=(long?Math.floor(end/H1)*H1:end)-OIH*H1,span=OIT.find(o=>o[0]==OIH)[2];
+ // 窗口内的涨跌，以窗口里第一个点为 0；超过 24 小时只画整点，5 分钟的点只有最近一天才有
+ const cut=h=>{const p=h.filter(q=>q[0]>=t0&&(!long||q[0]%H1==0||q==h.at(-1)));return p.map(([t,x])=>[t,(x/p[0][1]-1)*100])};
+ const lines=S.map((_,i)=>new Map([['all',cut(d.total[i].map(([t,x])=>[t,1+x/100]))],...d.venues.map(x=>[x.id,cut(x.legs[i].hist)])]));
+ const chg=(id,i)=>{const p=lines[i].get(id);return p.length>1&&p[0][0]<=t0+H1?p.at(-1)[1]:null};
+ S.forEach((s,i)=>{
+  const ser=[...lines[i]].filter(([id,p])=>OIP.has(id)&&p.length>1),f=frame(t0,end,[0,...ser.flatMap(r=>r[1].map(p=>p[1]))],x=>+x.toFixed(2)+'%'),ts=[...new Set(ser.flatMap(r=>r[1].map(p=>p[0])))].sort((a,b)=>a-b);
+  const e=fig(box,`${s} 持仓量（张数），近 ${span}涨跌`,ser.map(([id])=>[OX[id][1],OX[id][0]]),f.g+hline(f,0,'','2 3')+[...ser].reverse().map(([id,p])=>`<path d="${path(p,f)}" fill="none" stroke="${OX[id][1]}" stroke-width="${id=='all'?2.6:1.6}" ${id=='hyperliquid'?'stroke-dasharray="4 3"':''} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join(''));
+  $('figcaption span',e).insertAdjacentHTML('afterend','<span class="wtab">'+OIT.map(([w,n])=>`<button class="${w==OIH?'on':''}" onclick="setOIH(${w})">${n}</button>`).join('')+'</span><span style="flex-basis:100%"></span>');
+  if(ts.length)hover(e,f,ts,k=>ser.map(([id,p])=>`${OX[id][0]} ${p1(p.findLast(q=>q[0]<=ts[k])?.[1])}`).join('<br>'))});
+ const u=x=>x.legs.reduce((a,l,i)=>a+(l.now||0)*(d.px[i]||0),0),rows=d.venues.filter(x=>x.legs.some(l=>l.now!=null)).sort((a,b)=>u(b)-u(a)),sum=S.map((_,i)=>rows.reduce((a,x)=>a+(x.legs[i].now||0),0)),all=rows.reduce((a,x)=>a+u(x),0);
+ const mark=id=>`<i style="border-color:${OX[id][1]};${id=='hyperliquid'?'border-top-style:dashed':''}"></i>${OX[id][0]}`;
+ const row=(id,n,U,cls='')=>`<tr class="${cls}"><td>${OX[id][0]}${id=='all'?`（${rows.length} 所）`:''}</td><td>${usd(U)}</td><td>${(U/all*100).toFixed(1)}%</td>${n.map((x,i)=>`<td>${x}</td><td>${p1(chg(id,i))}</td><td>${id=='all'?'':(LS[S[i]]||{})[id]||'—'}</td>`).join('')}</tr>`;
+ const first=Math.min(...d.venues[0].legs.map(l=>l.hist[0][0])),lt=rows.filter(x=>x.own&&x.listed.some((on,i)=>on&&(!x.legs[i].hist.length||x.legs[i].hist[0][0]>first+3*H1)));
+ const e=document.createElement('div');e.className='oib';
+ e.innerHTML=`<div class="pick">${['all',...rows.map(x=>x.id)].map(id=>`<label><input type="checkbox" ${OIP.has(id)?'checked':''} onchange="setOIP('${id}',this.checked)">${mark(id)}</label>`).join('')}</div>
+ <details ${OIO.has(v.id)?'open':''}><summary>持仓明细：各所张数、占比、涨跌、上线日期</summary><div class="scroll"><table><tr><th>交易所</th><th>两腿合计（U）</th><th>占比</th>${S.map(s=>`<th>${s}（万张）</th><th>近 ${span}</th><th>${s} 上线</th>`).join('')}</tr>`+
+  row('all',sum.map(wan),all,'all')+rows.map(x=>row(x.id,x.legs.map((l,i)=>x.listed[i]?wan(l.now):'没上架'),u(x))).join('')+
+  `</table></div><div class="dim small" style="margin-top:6px">一张 = 一份 ETF，只算单边：Bitget、Gate、Hyperliquid 公布的是多空相加，已经除以 2。${when(d.t)} 更新，每 5 分钟一次。上线日期是 2026 年、新加坡时间。${lt.length?`${lt.map(x=>OX[x.id][0]).join('、')} 不提供历史，从看板开始记录时起才画线，也从那时起才计入全市场曲线。`:''}没有计入：MEXC（公布的持仓是成交能解释的 11 倍），BingX、XT、CoinW、KCEX、WhiteBIT 等（持仓和成交量对不上）。警报线和下面的增速图仍只看币安。</div></details>`;
+ $('details',e).ontoggle=x=>x.target.open?OIO.add(v.id):OIO.delete(v.id);
+ box.append(e);
 }
 
 /* 图表 */
@@ -369,7 +406,7 @@ function frame(x0,x1,vals,fmt){
  lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
  const x=t=>M.l+(t-x0)/(x1-x0)*(W-M.l-M.r),y=v=>M.t+(hi-v)/(hi-lo)*(HT-M.t-M.b);let g='';
  for(let v=lo;v<=hi+step/2;v+=step)g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${M.l-6}" y="${y(v)+4}" text-anchor="end">${fmt(Math.abs(v)<step/1e6?0:v)}</text>`;
- const span=x1-x0,tick=span>2*864e5?864e5:36e5/2,off=tick==864e5?288e5:0;
+ const span=x1-x0,tick=span>2*864e5?864e5:[.5,1,2,4,6].map(k=>k*36e5).find(k=>span<=8*k),off=tick==864e5?288e5:0;
  for(let t=Math.ceil((x0+off)/tick)*tick-off;t<x1;t+=tick)if(x(t)<W-30)g+=`<text x="${x(t)}" y="${HT-4}" text-anchor="middle">${when(t,tick==864e5?{month:'2-digit',day:'2-digit'}:{hour:'2-digit',minute:'2-digit',hour12:false})}</text>`;
  return{x,y,g,lo,hi};
 }
@@ -408,17 +445,18 @@ function draw(v){
  if(fu.length){f=frame(t0,t1,[0,...fu.map(r=>r[1])],x=>x.toFixed(2)+'%');
  e=fig(box,'每次资金费，两腿合计',[['var(--pos)','空头收'],['var(--neg)','空头付']],f.g+hline(f,0,'','0')+bars(fu,f,10));
  hover(e,f,fu.map(r=>r[0]),i=>`空头${pay(-fu[i][1]*100)}<br>${a} ${pay(-fu[i][2][1])}，${b} ${pay(-fu[i][2][2])}`)}
- const oi=h.oi;if(oi[0].length&&oi[1].length){f=frame(t0,t1,[0,...oi.flat().filter(p=>p[0]>=t0).map(p=>p[1])],x=>x.toFixed(0)+'%');
+ const oi=h.oi,od=O[v.id];if(oi[0].length&&oi[1].length){f=frame(t0,t1,[0,...oi.flat().filter(p=>p[0]>=t0).map(p=>p[1])],x=>x.toFixed(0)+'%');
  const o=oi.map(s=>s.filter(p=>p[0]>=t0)),m=o.map(s=>new Map(s)),ts=o[0].map(p=>p[0]);
- e=fig(box,'OI（张数），相对 7 天前',[['var(--s1)',a],['var(--s2)',b]],f.g+hline(f,0,'','2 3')+o.map((s,i)=>`<path d="${path(s,f)}" fill="none" stroke="var(--s${i+1})" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join(''));
- hover(e,f,ts,i=>`${a} ${p1(m[0].get(ts[i]))}<br>${b} ${p1(m[1].get(ts[i]))}`);
+ if(od&&od.venues)oiFigs(v,od,box);else{
+ e=fig(box,'币安 OI（张数），相对 7 天前',[['var(--s1)',a],['var(--s2)',b]],f.g+hline(f,0,'','2 3')+o.map((s,i)=>`<path d="${path(s,f)}" fill="none" stroke="var(--s${i+1})" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join(''));
+ hover(e,f,ts,i=>`${a} ${p1(m[0].get(ts[i]))}<br>${b} ${p1(m[1].get(ts[i]))}`)}
  // 增速用对数：ln(OI_t / OI_t-w) / w，和起点无关，刚上的合约也能比；w 可切 4/8/12/24 小时
  const wm=OIW*36e5;
  // 币安 OI 历史偶尔缺整点（如 NVD 12-20 08:00），t−w 缺点时用前后 3 小时内的两点线性插值
  const at=(s,t)=>{let lo=null,hi=null;for(const p of s){if(p[1]==null)continue;if(p[0]==t)return p[1];if(p[0]<t)lo=p;else{hi=p;break}}return lo&&hi&&hi[0]-lo[0]<=108e5?lo[1]+(hi[1]-lo[1])*(t-lo[0])/(hi[0]-lo[0]):null};
  const gr=o.map(s=>{const r=s.map(([t,p])=>[t,1+p/100]);return r.map(([t,x])=>{const y=at(r,t-wm);return[t,x>0&&y>0?Math.log(x/y)/OIW*100:null]})});
  const ac=gr.map(s=>s.map(([t,v])=>{const u=at(s,t-wm);return[t,v!=null&&u!=null?(v-u)/OIW:null]}));
- for(const[ser,title,pct]of[[gr,'OI 增速，每小时',1],[ac,'OI 增速变化（加速 / 减速），每小时',0]]){
+ for(const[ser,title,pct]of[[gr,'币安 OI 增速，每小时',1],[ac,'币安 OI 增速变化（加速 / 减速），每小时',0]]){
   const vals=ser.flat().map(p=>p[1]).filter(x=>x!=null);if(!vals.length)continue;
   f=frame(t0,t1,[0,...vals],x=>(+x.toFixed(3))+(pct?'%':''));const mm=ser.map(s=>new Map(s));
   const fm=x=>x==null?'—':pct?p1(x,2):(x<0?'−':'+')+Math.abs(x).toFixed(2)+' 个百分点';
@@ -486,7 +524,7 @@ async function tick(){
   const old=Math.floor((Date.now()-d.now)/6e4);$('#notice').textContent=old>=5?`数据已 ${old} 分钟没有更新，下面是最后一次的结果。`:d.limited?'币安接口限流，盘口、OI 和成交暂停更新，约 5 分钟后恢复。':'';
  }catch(e){$('#notice').textContent='暂时读不到数据，正在重试。';console.error(e)}
 }
-async function charts(){if(!D)return;for(const v of D.pairs)try{H[v.id]=await get('/etf-div/api/history/'+v.id);if(Date.now()>v.jump-72e5)J[v.id]=await get('/etf-div/api/jump/'+v.id);if(v.frozen&&!(N[v.id]&&N[v.id].line)){N[v.id]=await get('/etf-div/api/nodes/'+v.id);nodes(v)}F[v.id]=await get('/etf-div/api/funding/'+v.id);fundTable(v);draw(D.pairs.find(x=>x.id==v.id))}catch(e){}}
+async function charts(){if(!D)return;for(const v of D.pairs)try{H[v.id]=await get('/etf-div/api/history/'+v.id);if(Date.now()>v.jump-72e5)J[v.id]=await get('/etf-div/api/jump/'+v.id);O[v.id]=await get('/etf-div/api/oi/'+v.id).catch(()=>null);if(v.frozen&&!(N[v.id]&&N[v.id].line)){N[v.id]=await get('/etf-div/api/nodes/'+v.id);nodes(v)}F[v.id]=await get('/etf-div/api/funding/'+v.id);fundTable(v);draw(D.pairs.find(x=>x.id==v.id))}catch(e){}}
 const every=(f,ms)=>setInterval(()=>document.hidden||f(),ms);
 async function start(){await tick();await charts();D&&plan(D);every(tick,3e4);every(charts,3e5);document.addEventListener('visibilitychange',()=>{document.hidden||tick()})}
 start();let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(D){D.pairs.forEach(draw);D.pairs.forEach(nodes);timeline(D)}},200)});
